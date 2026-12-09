@@ -15,7 +15,10 @@ crimson_eye.py
   クリック          グリッチ + モードごとの反応 (笑う / 噛みつく / 鼓動が跳ねる / 一斉まばたき)
   SPACE             まばたき
   G                 グリッチ常時 ON / OFF
-  ESC / ウィンドウ x 崩れながら終了
+  + / -             ウィンドウを拡大 / 縮小 (0 で元の大きさ)
+  F / F11           全画面 ON / OFF
+  ウィンドウの端をドラッグ  好きな大きさに変える (縦横比は保つ)
+  ESC               全画面なら全画面を解除、そうでなければ崩れながら終了
 
 必要なもの:  pip install pygame numpy
 """
@@ -34,6 +37,8 @@ COLS, ROWS = 168, 74          # 文字のマス数 (168 x 74 = 12,432 文字)
 CELL_W, CELL_H = 7, 12        # 1文字のピクセルサイズ
 FPS = 60
 W, H = COLS * CELL_W, ROWS * CELL_H
+WINDOW_ZOOM = 1.0             # 起動時のウィンドウの倍率 (1.5 なら 1.5 倍の大きさで開く)
+ZOOM_STEP, ZOOM_MIN, ZOOM_MAX = 0.25, 0.5, 4.0
 
 WHITE = np.array([236, 232, 226], np.float32)
 CRIMSON = np.array([208, 18, 44], np.float32)
@@ -812,18 +817,86 @@ class Crimson:
 
 
 # ------------------------------------------------------------------
+# 画面: 絵はいつも W x H で描き、ウィンドウの大きさに合わせて拡大して出す
+# ------------------------------------------------------------------
+class Display:
+    def __init__(self, zoom=WINDOW_ZOOM):
+        self.canvas = pygame.Surface((W, H))
+        self.zoom = zoom
+        self.fullscreen = False
+        self.screen = None
+        self.restore_frames = 0
+        self.apply()
+
+    def apply(self):
+        """今の倍率 / 全画面の設定でウィンドウを作り直す"""
+        if self.fullscreen:
+            self.screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            self.screen = pygame.display.set_mode(self.window_size(), pygame.RESIZABLE)
+
+    def set_zoom(self, z):
+        self.zoom = min(ZOOM_MAX, max(ZOOM_MIN, z))
+        if not self.fullscreen:
+            self.apply()
+
+    def window_size(self):
+        return round(W * self.zoom), round(H * self.zoom)
+
+    def toggle_fullscreen(self):
+        self.fullscreen = not self.fullscreen
+        self.apply()
+        # 全画面を抜けた直後は OS がサイズを戻しきれないことがあるので、少しのあいだ確かめ直す
+        self.restore_frames = 0 if self.fullscreen else 45
+
+    def layout(self):
+        """拡大率と、上下左右の黒帯の幅"""
+        self.screen = pygame.display.get_surface()
+        sw, sh = self.screen.get_size()
+        k = min(sw / W, sh / H)
+        dw, dh = max(1, int(W * k)), max(1, int(H * k))
+        return k, dw, dh, (sw - dw) // 2, (sh - dh) // 2
+
+    def to_canvas(self, x, y):
+        """ウィンドウ上の座標 -> 絵の上の座標"""
+        k, _, _, ox, oy = self.layout()
+        return (x - ox) / k, (y - oy) / k
+
+    def present(self, img):
+        if self.restore_frames > 0:
+            self.restore_frames -= 1
+            if self.restore_frames % 5 == 0 and pygame.display.get_surface().get_size() != self.window_size():
+                self.apply()
+        pygame.surfarray.blit_array(self.canvas, img)
+        k, dw, dh, ox, oy = self.layout()
+        if (dw, dh) == (W, H):
+            self.screen.blit(self.canvas, (ox, oy))
+        else:
+            # 拡大はくっきり (文字がぼやけない)、縮小はなめらかに
+            scale = pygame.transform.scale if k >= 1.0 else pygame.transform.smoothscale
+            self.screen.fill((0, 0, 0))
+            self.screen.blit(scale(self.canvas, (dw, dh)), (ox, oy))
+        pygame.display.flip()
+
+    def info(self):
+        sw, sh = self.screen.get_size()
+        return f"FULL {sw}x{sh}" if self.fullscreen else f"{sw}x{sh}"
+
+
+# ------------------------------------------------------------------
 # マウス座標 (Windows ではウィンドウ外のカーソルも追う)
 # ------------------------------------------------------------------
 def make_mouse_reader():
+    """ウィンドウ上のカーソル座標を返す関数"""
     if sys.platform == "win32":
         try:
             import ctypes
             from ctypes import wintypes
 
             user32 = ctypes.windll.user32
-            hwnd = pygame.display.get_wm_info()["window"]
 
             def read():
+                hwnd = pygame.display.get_wm_info()["window"]   # 全画面切り替え後も追えるよう毎回取る
                 cur = wintypes.POINT()
                 org = wintypes.POINT(0, 0)
                 user32.GetCursorPos(ctypes.byref(cur))
@@ -846,7 +919,7 @@ RED, DIM, RST = "\033[31m", "\033[90m", "\033[0m"
 def main():
     os.system("")                      # Windows のターミナルで色を有効化
     pygame.init()
-    screen = pygame.display.set_mode((W, H))
+    disp = Display()
     eye = Crimson(load_font())
     pygame.display.set_caption(f"Crimson :: {MODES[eye.mode]}")
     read_mouse, hooked = make_mouse_reader()
@@ -856,8 +929,12 @@ def main():
           f"Cursor Hook: {'ON' if hooked else 'WINDOW'}")
     print(f"{DIM}  1 eye / 2 skull / 3 mouth / 4 heart / 5 eyes / tab = next{RST}")
     print(f"{DIM}  click = react / space = blink / G = glitch lock / esc = quit{RST}")
+    print(f"{DIM}  + / - = zoom / 0 = reset / F = fullscreen / drag the window edge to resize{RST}")
 
     mode_keys = {pygame.K_1: 0, pygame.K_2: 1, pygame.K_3: 2, pygame.K_4: 3, pygame.K_5: 4}
+    zoom_in = {pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS, pygame.K_SEMICOLON}
+    zoom_out = {pygame.K_MINUS, pygame.K_KP_MINUS}
+    zoom_reset = {pygame.K_0, pygame.K_KP0}
     clock = pygame.time.Clock()
     status_t = 0.0
     while True:
@@ -868,7 +945,18 @@ def main():
                 eye.start_outro()
             elif ev.type == pygame.KEYDOWN:
                 if ev.key == pygame.K_ESCAPE:
-                    eye.start_outro()
+                    if disp.fullscreen:
+                        disp.toggle_fullscreen()
+                    else:
+                        eye.start_outro()
+                elif ev.key in (pygame.K_f, pygame.K_F11):
+                    disp.toggle_fullscreen()
+                elif ev.key in zoom_in:
+                    disp.set_zoom(disp.zoom + ZOOM_STEP)
+                elif ev.key in zoom_out:
+                    disp.set_zoom(disp.zoom - ZOOM_STEP)
+                elif ev.key in zoom_reset:
+                    disp.set_zoom(1.0)
                 elif ev.key == pygame.K_SPACE:
                     eye.blink()
                 elif ev.key == pygame.K_g:
@@ -879,19 +967,18 @@ def main():
             elif ev.type == pygame.MOUSEBUTTONDOWN:
                 clicked = True
 
-        mx, my = read_mouse()
+        mx, my = disp.to_canvas(*read_mouse())
         eye.update(dt, mx, my, clicked)
-        pygame.surfarray.blit_array(screen, eye.frame())
-        pygame.display.flip()
+        disp.present(eye.frame())
 
         status_t += dt
         if status_t > 0.1:
             status_t = 0.0
             od = f" {RED}[OVERDRIVE]{RST}" if eye.threat > 0.5 else ""
             sys.stdout.write(
-                f"\r{RED}[{MODES[eye.mode].upper():5s}]{RST} x={int(mx):04d} y={int(my):04d} | "
+                f"\r{RED}[{MODES[eye.mode].upper():5s}]{RST} x={int(mx):+05d} y={int(my):+05d} | "
                 f"yaw={eye.yaw:+.2f} pitch={eye.pitch:+.2f} | "
-                f"{eye.status()} | {clock.get_fps():4.1f} FPS{od}\033[K"
+                f"{eye.status()} | {disp.info()} | {clock.get_fps():4.1f} FPS{od}\033[K"
             )
             sys.stdout.flush()
 
