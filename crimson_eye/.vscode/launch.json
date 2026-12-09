@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Crimson Eye を起動",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/crimson_eye.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": true
+    }
+  ]
+}
