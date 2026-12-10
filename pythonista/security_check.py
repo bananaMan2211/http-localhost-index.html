@@ -355,7 +355,8 @@ def analyze_url(url):
     findings = []
     risk = 0
     raw = url.strip()
-    no_scheme = not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:", raw)
+    no_scheme = not (re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", raw) or
+                     re.match(r"^(javascript|data|vbscript|file|mailto|tel|sms|intent):", raw, re.I))
     if no_scheme:
         raw = "http://" + raw
     try:
@@ -367,6 +368,10 @@ def analyze_url(url):
 
     if parts.scheme in ("javascript", "data", "vbscript", "file"):
         return 100, [("danger", "{}: リンクです。開くと命令が実行されます".format(parts.scheme))], ""
+
+    if parts.scheme in ("mailto", "tel", "sms"):
+        return 10, [("info", "{}: リンクです。宛先: {}（知らない相手なら連絡しないで）".format(
+            parts.scheme, parts.path))], ""
 
     if not host:
         return 100, [("danger", "URL として読み取れません")], ""
@@ -465,14 +470,42 @@ def analyze_url(url):
     return min(risk, 100), findings, host
 
 
-def expand_redirects(url):
+def is_inside_address(host):
+    """家のルーターなど、ネットの内側のアドレスか"""
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError:
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            return True
+    return False
+
+
+def expand_redirects(url, max_hops=10):
+    """1回ずつ転送をたどる。内側のアドレスに向かう転送にはつながない"""
     if not re.match(r"^https?://", url, re.I):
         url = "http://" + url
-    r = requests.get(url, headers=UA, timeout=TIMEOUT, allow_redirects=True, stream=True)
-    try:
-        return [h.url for h in r.history] + [r.url]
-    finally:
-        r.close()
+    chain = [url]
+    for _ in range(max_hops):
+        host = urlsplit(url).hostname or ""
+        if is_inside_address(host):
+            raise RuntimeError("内側のアドレス（{}）には接続しません".format(host))
+        r = requests.get(url, headers=UA, timeout=TIMEOUT, allow_redirects=False, stream=True)
+        try:
+            loc = r.headers.get("Location")
+            if r.status_code not in (301, 302, 303, 307, 308) or not loc:
+                return chain
+        finally:
+            r.close()
+        url = urljoin(url, loc)
+        if not re.match(r"^https?://", url, re.I):
+            chain.append(url)
+            return chain
+        chain.append(url)
+    chain.append("（転送が多すぎるので途中でやめました）")
+    return chain
 
 
 def report_url(url):
@@ -510,6 +543,9 @@ def run_url_check():
         busy(True)
         try:
             chain = expand_redirects(url)
+        except RuntimeError as e:
+            say("warn", str(e))
+            return
         except Exception as e:
             say("warn", "つながりませんでした: {}".format(type(e).__name__))
             return
@@ -520,7 +556,7 @@ def run_url_check():
             for i, u in enumerate(chain):
                 print("  {}{}".format("→ " if i else "  ", u))
             print("\n最終的な行き先をもう一度チェック:")
-            report_url(chain[-1])
+            report_url(next(u for u in reversed(chain) if not u.startswith("（")))
         else:
             say("info", "転送はありませんでした")
 
@@ -591,7 +627,8 @@ def run_site_check():
             say("danger", "https でつながりません: {}".format(type(e).__name__))
 
         if not need_requests():
-            return
+            partial = True
+            raise StopIteration
 
         # http → https の転送
         try:
@@ -634,6 +671,8 @@ def run_site_check():
         except Exception as e:
             score -= 10
             say("warn", "ページを読み込めませんでした: {}".format(type(e).__name__))
+    except StopIteration:
+        pass
     finally:
         busy(False)
 
