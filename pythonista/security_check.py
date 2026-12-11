@@ -339,6 +339,21 @@ BAIT_WORDS = [
 ]
 
 
+URL_IN_TEXT = re.compile(
+    r"(?i)(?:https?://|javascript:|data:|vbscript:|file:|intent:|www\.)"
+    r"[^\s\"'<>「」『』（）()\[\]、。]+")
+WRAPPERS = " \t\r\n\"'`<>「」『』（）()[]【】、。"
+
+
+def clean_url(text):
+    """SMS の文章ごと貼られても、引用符で囲まれていても、リンク部分だけ取り出す"""
+    text = (text or "").strip()
+    m = URL_IN_TEXT.search(text)
+    if m:
+        return m.group(0).rstrip(".,!?！？")
+    return text.strip(WRAPPERS)
+
+
 def registered_domain(host):
     labels = host.split(".")
     if len(labels) >= 3 and ".".join(labels[-2:]) in SECOND_LEVEL:
@@ -354,7 +369,7 @@ def analyze_url(url):
     """(危険度点数, 指摘[(level, text)], host) を返す"""
     findings = []
     risk = 0
-    raw = url.strip()
+    raw = clean_url(url)
     no_scheme = not (re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", raw) or
                      re.match(r"^(javascript|data|vbscript|file|mailto|tel|sms|intent):", raw, re.I))
     if no_scheme:
@@ -485,11 +500,14 @@ def is_inside_address(host):
 
 def expand_redirects(url, max_hops=10):
     """1回ずつ転送をたどる。内側のアドレスに向かう転送にはつながない"""
+    url = clean_url(url)
     if not re.match(r"^https?://", url, re.I):
         url = "http://" + url
     chain = [url]
     for _ in range(max_hops):
         host = urlsplit(url).hostname or ""
+        if "." not in host and ":" not in host:
+            raise RuntimeError("ドメインとして不完全な名前（{}）には接続しません".format(host or "空"))
         if is_inside_address(host):
             raise RuntimeError("内側のアドレス（{}）には接続しません".format(host))
         r = requests.get(url, headers=UA, timeout=TIMEOUT, allow_redirects=False, stream=True)
@@ -527,10 +545,10 @@ def run_url_check():
     heading("🔗 リンク安全チェック")
     default = ""
     if PYTHONISTA:
-        clip = (clipboard.get() or "").strip()
-        if re.match(r"^(https?://|www\.)", clip, re.I):
-            default = clip
-    url = ask_text("調べたいリンク（コピーしてあれば入っています）", default)
+        m = URL_IN_TEXT.search(clipboard.get() or "")
+        if m:
+            default = clean_url(m.group(0))
+    url = clean_url(ask_text("調べたいリンク（SMS の文ごと貼っても OK）", default))
     risk = report_url(url)
 
     if risk >= 50 or requests is None:
