@@ -1,3 +1,6 @@
 data/
 brain.pkl
+brains/
+state_*.json
+live_log_*.csv
 __pycache__/

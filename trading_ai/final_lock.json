@@ -1,0 +1,37 @@
+{
+ "cfg": "ecfa7d281d",
+ "cfg_values": {
+  "horizon": 24,
+  "warmup": 1500,
+  "confidence": 0.05,
+  "stop_atr": 1.5,
+  "take_atr": 3.0,
+  "risk": 0.005,
+  "max_leverage": 25.0,
+  "kill_drawdown": 0.15,
+  "hedge_eta": 0.05
+ },
+ "results": {
+  "EURUSD": {
+   "return": -0.14675942836484357,
+   "pf": 0.8477602752736697,
+   "dd": 0.15236296291783047,
+   "trades": 293,
+   "pass": false
+  },
+  "GBPUSD": {
+   "return": 0.11884721218352379,
+   "pf": 1.101651813928781,
+   "dd": 0.15158201310337457,
+   "trades": 387,
+   "pass": false
+  },
+  "AUDUSD": {
+   "return": -0.13034032640563775,
+   "pf": 0.8685057865781243,
+   "dd": 0.1544763730551993,
+   "trades": 307,
+   "pass": false
+  }
+ }
+}
