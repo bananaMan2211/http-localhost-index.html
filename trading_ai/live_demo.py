@@ -12,7 +12,9 @@
 
 安全装置
 - 1 日の損失が資金の 2% を超えたら、その日は新しい取引をしない
-- 運用開始からの最高値より 10% 減ったら、完全に停止（手で state を消すまで動かない）
+- 運用開始からの最高値より 10% 減ったら、新しい取引を止める（手で state を消すまで再開しない）
+  持っているポジションは、損切り・利確・時間切れで閉じる
+- 口座に把握していない取引があったら、新しい注文はしない（二重注文の防止）
 - 1 回の取引量の上限 MAX_UNITS
 - 損切り・利確の注文は、建てると同時に口座側に入れる（このプログラムが止まっても効く）
 
@@ -105,6 +107,9 @@ class PaperBroker:
         self.state["paper_cash"] += pnl
         return pnl
 
+    def untracked_trades(self, p):
+        return []
+
 
 class OandaPracticeBroker:
     """OANDA証券 デモ口座（fxTrade Practice）。v20 REST API"""
@@ -173,15 +178,29 @@ class OandaPracticeBroker:
         """損切り・利確は口座側で実行される。取引がもう閉じているかを確認する"""
         trade = self._get("/v3/accounts/{}/trades/{}".format(self.account, p["id"]))["trade"]
         if trade["state"] == "CLOSED":
+            p["realized"] = float(trade.get("realizedPL", 0))
             return float(trade.get("averageClosePrice", p["entry"])), "口座側の損切り・利確"
         return None, None
 
     def close(self, p, price, spread):
         res = self._send("PUT", "/v3/accounts/{}/trades/{}/close".format(self.account, p["id"]), {})
-        return float(res["orderFillTransaction"]["price"])
+        fill = res["orderFillTransaction"]
+        closed = fill.get("tradesClosed") or [{}]
+        if "realizedPL" in closed[0]:
+            p["realized"] = float(closed[0]["realizedPL"])
+        return float(fill["price"])
 
     def settle(self, p, exit_price):
+        """口座が計算した確定損益があればそれを使う"""
+        if "realized" in p:
+            return p["realized"]
         return p["side"] * (exit_price - p["entry"]) * p["units"]
+
+    def untracked_trades(self, p):
+        """口座にあるのに、このプログラムが把握していない取引（二重注文の防止）"""
+        trades = self._get("/v3/accounts/{}/openTrades".format(self.account)).get("trades", [])
+        mine = p["id"] if p else None
+        return [t["id"] for t in trades if t["instrument"] == self.instrument and t["id"] != mine]
 
 
 # ============================================================
@@ -231,7 +250,7 @@ def write_log(pair, row):
         w.writerow(row)
 
 
-def cycle(pair, broker, state):
+def cycle(pair, broker, state, save=lambda s: None):
     spread = E.SPREAD[pair]
     df = broker.candles()
     feat = E.make_features(df)
@@ -276,6 +295,12 @@ def cycle(pair, broker, state):
         log("⏸ 今日の損失が {:.0%} を超えたので、今日は新しい取引をしません".format(DAILY_LOSS_LIMIT))
         return state
 
+    unknown = broker.untracked_trades(state.get("position"))
+    if unknown:
+        log("⚠️ 口座に把握していない取引 {} があるので、新しい注文はしません。"
+            "口座の画面で確認してください".format(", ".join(unknown)))
+        return state
+
     # 判断（1 日 1 回）
     if state.get("position") or last_t.hour != DECIDE_HOUR_UTC or state.get("decided") == str(last_t):
         log("様子見（資金 {:,.0f}円 / 価格 {:.3f} / {}）".format(
@@ -302,6 +327,7 @@ def cycle(pair, broker, state):
     state["position"] = {"id": opened["id"], "side": side, "units": units, "entry": opened["entry"],
                          "stop": stop, "take": take, "checked": str(last_t),
                          "exit_time": str(last_t + pd.Timedelta(hours=E.CFG["horizon"]))}
+    save(state)  # 約定したらすぐ保存（ここで止まっても次回ポジションを忘れない）
     log("{} {:,}通貨 @ {:.3f}（損切り {:.3f} / 利確 {:.3f}）".format(
         "買い" if side > 0 else "売り", units, opened["entry"], stop, take))
     write_log(pair, [now_utc().isoformat(), "open", side, units, opened["entry"], round(stop, 5),
@@ -324,14 +350,17 @@ def main():
     broker = (OandaPracticeBroker if args.oanda else PaperBroker)(args.pair, state)
     log("開始: {} / {} モード".format(args.pair, broker.name))
 
+    def save(st):
+        with open(state_path, "w", encoding="utf-8") as fh:
+            json.dump(st, fh, ensure_ascii=False, indent=1)
+
     while True:
         try:
-            state = cycle(args.pair, broker, state)
+            state = cycle(args.pair, broker, state, save)
         except Exception as e:
             log("⚠️ エラー: {}: {}（次の時間にやり直します）".format(type(e).__name__, e))
         broker.state = state
-        with open(state_path, "w", encoding="utf-8") as fh:
-            json.dump(state, fh, ensure_ascii=False, indent=1)
+        save(state)
         if not args.loop:
             break
         nxt = (now_utc() + dt.timedelta(hours=1)).replace(minute=2, second=0, microsecond=0)
