@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIデモ口座</title>
+<meta name="claude:search" content="仮想の100万円で、AIが本物のドル円1時間足を早送りで売買するデモ口座。6体のエージェントが学習しながら投票し、損切り・利確・緊急停止つきで取引する。ローソク足チャート、残高、取引履歴、エージェントの発言力を表示し、自分で買い・売りもできる。FXのペーパートレード、バックテスト、シミュレーター。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--sea:light-dark(#bfe3ee,#0d1c24);--land:light-dark(#fbfbf2,#13262f);--ink:light-dark(#13242e,#e8f1f4);
+--soft:light-dark(#4b5f69,#9fb5bd);--brown:light-dark(#a8551b,#e0965f);--mag:light-dark(#d6127e,#ff5fae);
+--up:light-dark(#11707c,#4fc3cf);--line:light-dark(#d9d6c4,#24414d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--sea);color:var(--ink);font:16px/1.55 Overpass,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0}
+h2{font-size:20px;margin:0 0 10px;font-weight:800}
+.top{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;justify-content:space-between}
+.bal{font-weight:800;font-size:clamp(34px,6vw,56px);line-height:1;font-variant-numeric:tabular-nums}
+.sub{color:var(--soft);font-size:14px}
+.chip{display:inline-block;padding:3px 12px;border-radius:99px;font-size:14px;font-weight:600;background:var(--land);border:1.5px solid var(--line)}
+.chip.on{border-color:var(--up);color:var(--up)}.chip.stop{border-color:var(--mag);color:var(--mag)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:2px;margin-top:18px;background:var(--line);border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.figs div{background:var(--land);padding:10px 14px}
+.figs b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.figs span{font-size:13px;color:var(--soft)}
+.panel{background:var(--land);border:2px solid var(--line);border-radius:12px;padding:14px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;margin-top:16px}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+canvas{display:block;width:100%}
+#chart{height:clamp(260px,42vh,420px)}
+#eq{height:90px;margin-top:8px}
+.pos{font-size:15px;margin-top:8px;min-height:24px}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+button,select{font:600 16px Overpass,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--ink);background:var(--land);color:var(--ink);cursor:pointer}
+button:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+button.buy{background:var(--up);border-color:var(--up);color:#fff}
+button.sell{background:var(--mag);border-color:var(--mag);color:#fff}
+button.go{background:var(--ink);color:var(--land)}
+button:disabled{opacity:.4;cursor:default}
+label{font-size:14px;color:var(--soft);display:flex;align-items:center;gap:6px}
+.ag{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:6px 8px;align-items:center;font-size:14px}
+.ag i{display:block;height:14px;border-radius:7px;background:var(--brown);min-width:2px}
+.ag em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.prob{font-size:15px;margin:10px 0 14px}
+.prob b{font-size:26px}
+.log{max-height:360px;overflow:auto;font-size:14px;margin:0;padding:0;list-style:none}
+.log li{display:grid;grid-template-columns:5.6em 3em minmax(0,1fr) auto;gap:6px;padding:6px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.log .p{color:var(--up);font-weight:600}.log .m{color:var(--mag);font-weight:600}
+.note{font-size:13px;color:var(--soft);margin-top:14px}
+.load{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:10px}
+.load i{display:block;height:100%;width:0;background:var(--brown)}
+.dlg{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px}
+.dlg.show{display:flex}
+.dlg div{background:var(--land);border-radius:12px;padding:20px;max-width:380px}
+</style>
+</head>
+<body>
+<section class="band">
+ <div class="wrap">
+  <div class="top">
+   <div>
+    <h1>AIデモ口座</h1>
+    <div class="sub">仮想の100万円。本物のドル円1時間足を早送りで再生し、AIが学習しながら売買します。お金は動きません。</div>
+   </div>
+   <div style="text-align:right">
+    <div class="sub">残高（評価額）</div>
+    <div class="bal" id="bal">1,000,000円</div>
+    <div class="sub"><span id="when">データ読み込み中</span> · <span class="chip" id="status">準備中</span></div>
+   </div>
+  </div>
+  <div class="load" id="loadbar"><i id="loadfill"></i></div>
+
+  <div class="figs" id="figs"></div>
+
+  <div class="main">
+   <div class="panel">
+    <canvas id="chart" aria-label="ドル円のローソク足チャート"></canvas>
+    <div class="pos" id="pos">ポジションなし</div>
+    <canvas id="eq" aria-label="残高の推移"></canvas>
+    <div class="ctrl">
+     <button class="go" id="play" disabled>再生</button>
+     <label for="speed">速さ
+      <select id="speed">
+       <option value="2">1秒に2時間</option>
+       <option value="24">1秒に1日</option>
+       <option value="120" selected>1秒に5日</option>
+       <option value="720">1秒に1か月</option>
+      </select>
+     </label>
+     <label><input type="checkbox" id="auto" checked style="width:22px;height:22px"> AIにまかせる</label>
+    </div>
+    <div class="ctrl">
+     <button class="buy" id="buy">買い</button>
+     <button class="sell" id="sell">売り</button>
+     <button id="close">決済</button>
+     <button id="reset">口座をリセット</button>
+    </div>
+   </div>
+
+   <div class="panel">
+    <h2>AIの頭の中</h2>
+    <div class="prob" id="prob">学習中</div>
+    <div class="ag" id="agents"></div>
+    <h2 style="margin-top:18px">取引の記録</h2>
+    <ul class="log" id="log"></ul>
+   </div>
+  </div>
+
+  <p class="note">
+   AIのしくみ: 6体のエージェントが「24時間後に上がるか」を予想し、結果が出るたびに学習します。当たるエージェントほど発言力が上がります。
+   最初の約3か月分（1,500時間）は学習だけで売買しません。1回の取引で失うのは資金の0.5%まで（損切りは値幅の1.5倍、利確は3倍、24時間で時間切れ）。
+   残高が最高値から15%減ると緊急停止します。手数料は往復0.3銭で計算。
+   過去の成績は未来の利益を約束しません。同じAIを過去データで調べた結果は不合格（3通貨中2通貨で赤字）でした。
+  </p>
+  <p class="note" id="savenote">口座の保存: 確認中</p>
+ </div>
+</section>
+
+<span id="probe" hidden></span>
+<div class="dlg" id="dlg"><div>
+ <p id="dlgmsg">口座をリセットしますか？残高・記録・AIの学習がすべて最初に戻ります。</p>
+ <div class="ctrl"><button class="sell" id="dlgyes">リセットする</button><button id="dlgno">やめる</button></div>
+</div></div>
+
+<script>
+{
+const START = 1000000, SPREAD = 0.003, H = 24, WARM = 1500, CONF = 0.05,
+  STOP_ATR = 1.5, TAKE_ATR = 3, RISK = 0.005, LEV = 25, KILL = 0.15, ETA_H = 0.05;
+const NAMES = ["全部見る係", "短期の勢い係", "トレンド係", "時間帯係", "順張り係", "逆張り係"];
+const GROUPS = [[0,1,2,3,4,5,6,7,8,9,10,11], [0,1,2,8], [3,4,5,6], [10,11,8,9]];
+const $ = id => document.getElementById(id);
+const yen = v => Math.round(v).toLocaleString("ja-JP") + "円";
+const sgn = v => (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(Math.round(v)).toLocaleString("ja-JP") + "円";
+const pct = v => (v * 100).toFixed(1) + "%";
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+
+let D = null, F = null, S = null, timer = null, playing = false, db = null, docRef = null, canSave = false, saving = false, dirty = false;
+
+/* ---------- 特徴量（時刻 i までの情報だけ） ---------- */
+function features(d) {
+  const n = d.c.length, c = d.c, X = new Array(n), atr = new Float64Array(n), r = new Float64Array(n);
+  for (let i = 1; i < n; i++) r[i] = Math.log(c[i] / c[i - 1]);
+  const tr = new Float64Array(n);
+  for (let i = 1; i < n; i++) tr[i] = Math.max(d.h[i] - d.l[i], Math.abs(d.h[i] - c[i - 1]), Math.abs(d.l[i] - c[i - 1]));
+  const mean = (a, i, k) => { let s = 0; for (let j = i - k + 1; j <= i; j++) s += a[j]; return s / k; };
+  for (let i = 0; i < n; i++) {
+    if (i < 121) { X[i] = null; continue; }
+    const v = r.slice(i - 23, i + 1), m = v.reduce((a, b) => a + b, 0) / 24;
+    const vol = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / 23);
+    let g = 0, l = 0; for (let j = i - 13; j <= i; j++) { g += Math.max(r[j], 0); l += Math.max(-r[j], 0); }
+    atr[i] = mean(tr, i, 24);
+    const hr = d.t[i] % 24;
+    X[i] = [Math.log(c[i] / c[i - 1]), Math.log(c[i] / c[i - 4]), Math.log(c[i] / c[i - 12]),
+      Math.log(c[i] / c[i - 24]), Math.log(c[i] / c[i - 72]), c[i] / mean(c, i, 24) - 1,
+      c[i] / mean(c, i, 120) - 1, g / (g + l + 1e-12) - 0.5, vol, atr[i] / c[i],
+      Math.sin(2 * Math.PI * hr / 24), Math.cos(2 * Math.PI * hr / 24)];
+  }
+  return { X, atr };
+}
+
+/* ---------- AI（6 体のエージェント） ---------- */
+function newBrain() {
+  return {
+    w: NAMES.map(() => 1 / NAMES.length),
+    a: GROUPS.map((g, k) => ({ w: g.map(() => 0), b: 0, mu: g.map(() => 0), m2: g.map(() => 0), n: 0, eta: k === 3 ? 0.005 : 0.01 }))
+  };
+}
+const sig = z => 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
+function agentP(k, x) {
+  if (k === 4) return 0.5 + 0.1 * Math.sign(x[5]);
+  if (k === 5) return 0.5 - 0.1 * Math.sign(x[7]) * (Math.abs(x[7]) > 0.2 ? 1 : 0);
+  const a = S.brain.a[k]; if (!a.n) return 0.5;
+  let z = a.b; GROUPS[k].forEach((f, j) => { const sd = Math.sqrt(a.m2[j] / a.n) || 1; z += a.w[j] * (x[f] - a.mu[j]) / sd; });
+  return sig(z);
+}
+function brainP(x) { const p = NAMES.map((_, k) => agentP(k, x)); return { p: p.reduce((s, v, k) => s + v * S.brain.w[k], 0), each: p }; }
+function learn(j, move) {
+  const x = F.X[j]; if (!x || !(F.atr[j] > 0)) return;
+  const up = move > 0 ? 1 : 0, wt = Math.min(3, Math.abs(move) / F.atr[j]);
+  if (wt <= 0) return;
+  const B = S.brain;
+  const each = NAMES.map((_, k) => agentP(k, x));
+  let tot = 0;
+  B.w = B.w.map((w, k) => { const q = Math.min(1, Math.max(1e-6, up ? each[k] : 1 - each[k])); const v = w * Math.exp(ETA_H * wt * Math.log(q)); tot += v; return v; });
+  B.w = B.w.map(w => w / tot);
+  for (let k = 0; k < 4; k++) {
+    const a = B.a[k], g = GROUPS[k];
+    a.n++; g.forEach((f, j) => { const d0 = x[f] - a.mu[j]; a.mu[j] += d0 / a.n; a.m2[j] += d0 * (x[f] - a.mu[j]); });
+    const z = g.map((f, j) => (x[f] - a.mu[j]) / (Math.sqrt(a.m2[j] / a.n) || 1));
+    const p = sig(a.b + z.reduce((s, v, j) => s + v * a.w[j], 0)), grad = (p - up) * wt;
+    a.w = a.w.map((w, j) => w - a.eta * (grad * z[j] + 1e-3 * w)); a.b -= a.eta * grad;
+  }
+}
+
+/* ---------- 口座 ---------- */
+function newState() {
+  return { v: 1, i: 0, cash: START, peak: START, low: 1, halted: false, pos: null, trades: [],
+    st: { n: 0, win: 0, gw: 0, gl: 0, ai: 0 }, eq: [], brain: newBrain(), lastP: null };
+}
+function equity() { const p = S.pos, c = D.c[S.i]; return S.cash + (p ? p.side * (c - p.entry) * p.units : 0); }
+function open(side, by) {
+  const i = S.i, atr = F.atr[i]; if (S.pos || S.halted || !(atr > 0)) return;
+  const c = D.c[i], entry = c + side * SPREAD / 2, dist = STOP_ATR * atr;
+  const units = Math.floor(Math.min(RISK * S.cash / dist, LEV * S.cash / c));
+  S.pos = { side, entry, units, stop: entry - side * dist, take: entry + side * TAKE_ATR * atr, ei: i, xi: by === "AI" ? i + H : Infinity, by };
+  dirty = true;
+}
+function closePos(price, why) {
+  const p = S.pos, exit = price - p.side * SPREAD / 2, pnl = p.side * (exit - p.entry) * p.units;
+  S.cash += pnl; S.pos = null;
+  const st = S.st; st.n++; if (pnl > 0) { st.win++; st.gw += pnl; } else st.gl -= pnl; if (p.by === "AI") st.ai++;
+  S.trades.unshift({ t: D.t[S.i], side: p.side, pnl, why, by: p.by }); S.trades.length = Math.min(S.trades.length, 200);
+  S.peak = Math.max(S.peak, S.cash);
+  if (S.cash < S.peak * (1 - KILL)) S.halted = true;
+  dirty = true;
+}
+function step() {
+  if (S.i >= D.c.length - 1) { pause(); setStatus(); return false; }
+  S.i++;
+  const i = S.i, p = S.pos;
+  if (i - H >= 0) learn(i - H, D.c[i] - D.c[i - H]);
+  if (p && i > p.ei) {
+    if (p.side > 0) { if (D.l[i] <= p.stop) closePos(p.stop - SPREAD / 2, "損切り"); else if (D.h[i] >= p.take) closePos(p.take, "利確"); }
+    else { if (D.h[i] >= p.stop) closePos(p.stop + SPREAD / 2, "損切り"); else if (D.l[i] <= p.take) closePos(p.take, "利確"); }
+    if (S.pos && i >= S.pos.xi) closePos(D.c[i], "時間切れ");
+  }
+  if (i % H === 0 && F.X[i]) {
+    S.lastP = brainP(F.X[i]);
+    if ($("auto").checked && i >= WARM && !S.pos && !S.halted) {
+      const q = S.lastP.p; if (q > 0.5 + CONF) open(1, "AI"); else if (q < 0.5 - CONF) open(-1, "AI");
+    }
+  }
+  const e = equity(); S.low = Math.min(S.low, e / Math.max(S.peak, e));
+  if (i % 24 === 0) { S.eq.push(Math.round(e)); if (S.eq.length > 1600) S.eq = S.eq.filter((_, k) => k % 2 === 0); }
+  return true;
+}
+
+/* ---------- 画面 ---------- */
+function date(t) { const d = new Date(t * 3600000); return d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }); }
+function setStatus() {
+  const s = $("status");
+  if (S.halted) { s.textContent = "緊急停止中"; s.className = "chip stop"; }
+  else if (S.i < WARM) { s.textContent = "AIは学習中（売買しない）"; s.className = "chip"; }
+  else if (S.i >= D.c.length - 1) { s.textContent = "データの最後まで再生"; s.className = "chip"; }
+  else { s.textContent = playing ? "取引中" : "一時停止"; s.className = playing ? "chip on" : "chip"; }
+}
+function render() {
+  if (!D) return;
+  const e = equity(), st = S.st;
+  $("bal").textContent = yen(e);
+  $("when").textContent = date(D.t[S.i]) + "（日本時間）";
+  const figs = [
+    ["損益", sgn(e - START) + "（" + ((e / START - 1) * 100).toFixed(1) + "%）"],
+    ["取引回数（うちAI " + st.ai + "）", st.n + "回"],
+    ["勝率", st.n ? pct(st.win / st.n) : "−"],
+    ["利益÷損失", st.gl ? (st.gw / st.gl).toFixed(2) : "−"],
+    ["最大の落ち込み", pct(1 - S.low)],
+    ["ドル円", (D.c[S.i]).toFixed(3)]
+  ];
+  $("figs").innerHTML = figs.map(f => "<div><span>" + f[0] + "</span><b>" + esc(f[1]) + "</b></div>").join("");
+  const p = S.pos;
+  $("pos").innerHTML = p ? "<b>" + (p.by === "AI" ? "AI" : "自分") + "の" + (p.side > 0 ? "買い" : "売り") + "</b> " + p.units.toLocaleString("ja-JP") +
+    "通貨 @ " + p.entry.toFixed(3) + " · 損切り " + p.stop.toFixed(3) + " · 利確 " + p.take.toFixed(3) + " · 含み損益 " + esc(sgn(p.side * (D.c[S.i] - p.entry) * p.units))
+    : "ポジションなし";
+  const L = S.lastP;
+  $("prob").innerHTML = S.i < WARM ? "学習中: あと " + (WARM - S.i).toLocaleString("ja-JP") + " 時間ぶん見てから売買を始めます"
+    : L ? "24時間後に上がる確率 <b>" + pct(L.p) + "</b><br>" + (L.p > 0.5 + CONF ? "→ 買いたい" : L.p < 0.5 - CONF ? "→ 売りたい" : "→ 自信がないので見送り")
+    : "次の判断を待っています";
+  $("agents").innerHTML = NAMES.map((n, k) => "<span>" + n + "</span><i style='width:" + Math.max(1, S.brain.w[k] * 100).toFixed(1) + "%'></i><em>" + Math.round(S.brain.w[k] * 100) + "%</em>").join("");
+  $("log").innerHTML = S.trades.slice(0, 60).map(t => "<li><span>" + esc(new Date(t.t * 3600000).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric" })) +
+    "</span><span>" + (t.by === "AI" ? "AI" : "自分") + "</span><span>" + (t.side > 0 ? "買い" : "売り") + "・" + esc(t.why) + "</span><span class='" + (t.pnl > 0 ? "p" : "m") + "'>" + esc(sgn(t.pnl)) + "</span></li>").join("")
+    || "<li><span></span><span></span><span>まだ取引はありません</span><span></span></li>";
+  const busy = !!S.pos || S.halted;
+  $("buy").disabled = $("sell").disabled = busy || !(F.atr[S.i] > 0);
+  $("close").disabled = !S.pos;
+  setStatus(); draw();
+}
+function canvasCtx(cv) {
+  const r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+  const x = cv.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h); return [x, w, h];
+}
+function draw() {
+  if (!D) return;
+  const probe = $("probe"), C = k => { probe.style.color = "var(" + k + ")"; return getComputedStyle(probe).color; };
+  const up = C("--up"), dn = C("--mag"), ink = C("--ink"), soft = C("--soft"), line = C("--line"), brown = C("--brown");
+  { const [x, w, h] = canvasCtx($("chart"));
+    const N = Math.max(30, Math.min(120, Math.floor(w / 7))), a = Math.max(0, S.i - N + 1), b = S.i;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = a; i <= b; i++) { lo = Math.min(lo, D.l[i]); hi = Math.max(hi, D.h[i]); }
+    const p = S.pos; if (p) { lo = Math.min(lo, p.stop, p.take); hi = Math.max(hi, p.stop, p.take); }
+    const pad = (hi - lo) * 0.08 || 0.1; lo -= pad; hi += pad;
+    const R = 62, cw = (w - R) / N, Y = v => h - 18 - (v - lo) / (hi - lo) * (h - 26);
+    x.font = "13px Overpass, sans-serif"; x.fillStyle = soft; x.strokeStyle = line; x.lineWidth = 1;
+    for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4, yy = Y(v); x.beginPath(); x.moveTo(0, yy); x.lineTo(w - R, yy); x.stroke(); x.fillText(v.toFixed(2), w - R + 6, yy + 4); }
+    for (let i = a; i <= b; i++) {
+      const k = i - a, cx = k * cw + cw / 2, o = D.o[i], c = D.c[i], col = c >= o ? up : dn;
+      x.strokeStyle = col; x.fillStyle = col; x.beginPath(); x.moveTo(cx, Y(D.h[i])); x.lineTo(cx, Y(D.l[i])); x.stroke();
+      const top = Y(Math.max(o, c)), bh = Math.max(1, Math.abs(Y(o) - Y(c))); x.fillRect(cx - Math.max(1, cw * 0.35), top, Math.max(2, cw * 0.7), bh);
+    }
+    if (p) {
+      [[p.entry, ink, "建値"], [p.stop, dn, "損切り"], [p.take, up, "利確"]].forEach(([v, cc, lb]) => {
+        x.strokeStyle = cc; x.setLineDash([6, 4]); x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, Y(v)); x.lineTo(w - R, Y(v)); x.stroke(); x.setLineDash([]);
+        x.fillStyle = cc; x.fillText(lb, 4, Y(v) - 5);
+      });
+      if (p.ei >= a) { const cx = (p.ei - a) * cw + cw / 2, yy = p.side > 0 ? Y(D.l[p.ei]) + 12 : Y(D.h[p.ei]) - 12; x.fillStyle = brown; x.beginPath();
+        x.moveTo(cx, yy - 6 * p.side); x.lineTo(cx - 6, yy + 4 * p.side); x.lineTo(cx + 6, yy + 4 * p.side); x.fill(); }
+    }
+    x.fillStyle = soft; x.fillText(date(D.t[a]), 4, h - 3);
+  }
+  { const [x, w, h] = canvasCtx($("eq")), E = S.eq.concat([Math.round(equity())]);
+    let lo = Math.min(START, ...E), hi = Math.max(START, ...E); if (hi === lo) hi = lo + 1;
+    const Y = v => h - 4 - (v - lo) / (hi - lo) * (h - 20), X = k => E.length < 2 ? 0 : k / (E.length - 1) * (w - 4);
+    x.strokeStyle = line; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(0, Y(START)); x.lineTo(w, Y(START)); x.stroke(); x.setLineDash([]);
+    x.strokeStyle = brown; x.lineWidth = 2; x.beginPath(); E.forEach((v, k) => k ? x.lineTo(X(k), Y(v)) : x.moveTo(X(k), Y(v))); x.stroke();
+    x.fillStyle = soft; x.font = "13px Overpass, sans-serif"; x.fillText("残高の推移（点線は100万円）", 4, 13);
+  }
+}
+
+/* ---------- 再生 ---------- */
+let last = 0, carry = 0, lastSave = 0, ready = false;
+function tick(ts) {
+  if (!playing) return;
+  const dt = last ? Math.min(0.25, (ts - last) / 1000) : 0; last = ts;
+  carry += dt * Number($("speed").value);
+  let k = Math.floor(carry); carry -= k;
+  while (k-- > 0) if (!step()) break;
+  render();
+  if (dirty && ts - lastSave > 15000) { lastSave = ts; save(); }
+  timer = requestAnimationFrame(tick);
+}
+function play() { if (!D || !ready || S.i >= D.c.length - 1) return; playing = true; last = 0; $("play").textContent = "一時停止"; timer = requestAnimationFrame(tick); render(); }
+function pause() { playing = false; cancelAnimationFrame(timer); $("play").textContent = "再生"; save(); render(); }
+
+/* ---------- 保存 ---------- */
+async function save() {
+  if (!canSave || !docRef || saving || !dirty) return;
+  saving = true; dirty = false;
+  try { await docRef.set({ json: JSON.stringify(S), saved: Date.now() }); $("savenote").textContent = "口座の保存: 自動で保存しています（" + new Date().toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" }) + "）"; }
+  catch (e) { dirty = true; $("savenote").textContent = "口座の保存: 保存できませんでした。このまま使えますが、閉じると最初からになります"; }
+  saving = false;
+}
+function letPlay() { if (!ready) { ready = true; $("play").disabled = false; } }
+async function connect() {
+  const fallback = setTimeout(letPlay, 10000);
+  try {
+    db = await window.claude?.use?.("db"); const user = await window.claude?.use?.("user");
+    if (!db || !user) { $("savenote").textContent = "口座の保存: この画面では保存できません。閉じると最初からになります"; return; }
+    const id = await user.id(); docRef = db.doc("data/users/" + id + "/account");
+    const to = setTimeout(() => { $("savenote").textContent = "口座の保存: 応答がありません。閉じると最初からになるかもしれません"; }, 10000);
+    const snap = await docRef.get(); clearTimeout(to);
+    if (snap.exists) {
+      const got = JSON.parse(snap.data().json);
+      if (got && got.v === 1) { S = got; if (S.pos && S.pos.xi == null) S.pos.xi = Infinity; render(); }
+      $("savenote").textContent = "口座の保存: 前回の続きから始めています";
+    } else $("savenote").textContent = "口座の保存: 自動で保存します";
+    canSave = true;
+  } catch (e) { $("savenote").textContent = "口座の保存: 確認できませんでした。閉じると最初からになるかもしれません"; }
+  clearTimeout(fallback); letPlay();
+}
+
+/* ---------- 起動 ---------- */
+async function load() {
+  const res = await fetch("usdjpy_1h.json");
+  const total = Number(res.headers.get("Content-Length")) || 600905, rd = res.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; $("loadfill").style.width = Math.min(100, got / total * 100) + "%"; }
+  const raw = JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+  const s = raw.scale; D = { t: raw.t, o: raw.o.map(v => v / s), h: raw.h.map(v => v / s), l: raw.l.map(v => v / s), c: raw.c.map(v => v / s) };
+  F = features(D);
+  $("loadbar").style.display = "none";
+  render();
+}
+function start(saved) {
+  S = saved && saved.v === 1 ? saved : newState();
+  if (S.pos && S.pos.xi == null) S.pos.xi = Infinity;
+  window.claude?.hot?.snapshot?.(() => S);
+  $("play").onclick = () => playing ? pause() : play();
+  $("buy").onclick = () => { open(1, "自分"); render(); };
+  $("sell").onclick = () => { open(-1, "自分"); render(); };
+  $("close").onclick = () => { if (S.pos) { closePos(D.c[S.i], "手動で決済"); render(); save(); } };
+  $("reset").onclick = () => $("dlg").classList.add("show");
+  $("dlgno").onclick = () => $("dlg").classList.remove("show");
+  $("dlgyes").onclick = () => { $("dlg").classList.remove("show"); pause(); S = newState(); dirty = true; render(); save(); };
+  const ro = new ResizeObserver(() => draw()); ro.observe($("chart"));
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+  load().then(connect).catch(e => { $("when").textContent = "データを読み込めませんでした"; });
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? null);
+}
+</script>
+</body>
+</html>
