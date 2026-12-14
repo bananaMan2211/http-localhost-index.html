@@ -64,7 +64,21 @@ WORK_DIR = os.path.join(os.path.expanduser("~"), ".jarvis")   # Claude Code の�
 MEMO_FILE = os.path.join(os.path.expanduser("~"), "Desktop", "ジャービスのメモ.txt")
 CODE_MODEL = None                  # Claude Code のモデル。None はいつもの。"sonnet" にすると少し速い
 
-PERSONA = f"""あなたは「{NAME}」という名前の、持ち主専用の AI アシスタントです。
+# アシスタントたち (ウィンドウ版では二人並ぶ)。名前、呼び名、性格、声、色は自由に書きかえてよい。
+# 一人でいいときは、二人目の { } を消す。
+#   voicevox: VOICEVOX の話者番号 (2 四国めたん、3 ずんだもん、8 春日部つむぎ、13 青山龍星 など)
+#   say: VOICEVOX がないときに使う Mac の声 (前から順に、Mac に入っているものを使う)
+ASSISTANTS = [
+    {"name": NAME, "wake": WAKE_WORDS, "color": (40, 120, 255),
+     "style": "落ち着いていて丁寧な、執事のような話し方をする。",
+     "voicevox": VOICEVOX_SPEAKER, "say": [SAY_VOICE]},
+    {"name": "アイリス", "wake": ("アイリス", "あいりす", "アイリズ", "iris", "Iris"), "color": (255, 90, 190),
+     "style": "明るく元気で、親しみやすい話し方をする。ときどき軽い冗談も言う。",
+     "voicevox": 8, "say": ["Flo", "Shelley", "Sandy", "Kyoko"]},
+]
+
+def make_persona(name=NAME, style="", partner=None):
+    text = f"""あなたは「{name}」という名前の、持ち主専用の AI アシスタントです。{style}
 答えはすべて音声で読み上げられます。そのため次を守ってください。
 - 日本語の話し言葉で、ふだんは1〜3文に短くまとめる
 - 箇条書き、マークダウン記号、URL、絵文字、括弧書き、出典の一覧は使わない
@@ -72,9 +86,14 @@ PERSONA = f"""あなたは「{NAME}」という名前の、持ち主専用の AI
 
 「おはよう」と言われたら、日付と曜日、{HOME_CITY}の今日の天気、主なニュースを3つ、全部で6文以内で伝えてください。
 お金の支払い、メッセージやメールの送信、ファイルの削除はしません。"""
+    if partner:
+        text += (f"\n持ち主には、もう一人のアシスタント「{partner}」もいます。あなたたちは仲のいい相棒です。"
+                 f"\n(相棒があなたに話しかけました: 「言葉」) と書いてあるときは、その言葉に相棒として1〜2文で返事をします。")
+    return text
+
 
 # Claude API で動かすとき (--brain api)
-SYSTEM = PERSONA + f"""
+API_RULES = f"""
 
 道具を使って、持ち主の Mac で作業できます。
 - 時刻や日付は get_datetime で確かめる
@@ -83,8 +102,8 @@ SYSTEM = PERSONA + f"""
 - 家電は、持ち主が作った Mac のショートカット (Apple のホームや SwitchBot) を run_shortcut で動かす
 - できないことは、できないと短く伝える。道具でできることは、やってから結果を一言で伝える"""
 
-# Claude Code で動かすとき (ふつう)。Mac の操作は、答えの最後に書く合図でジャービスが行う
-CODE_SYSTEM = PERSONA + f"""
+# Claude Code で動かすとき (ふつう)。Mac の操作は、答えの最後に書く合図で行う
+CODE_RULES = f"""
 
 あなたは音声アシスタントとして呼ばれています。コードやファイルの作業はしません。
 - 毎回のメッセージの最初に、今の日付と時刻が (今は ...) の形で書いてあります
@@ -92,7 +111,7 @@ CODE_SYSTEM = PERSONA + f"""
 - メッセージに (参考情報 ...) があるときは、WebSearch を使わずにそれで答える (速く答えるため)
 - (コピーされている文章 ...) があるときは、持ち主が「コピーした文」と言ったらそれのこと
 - 最初の一文で、聞かれたことの答えを言う
-- 持ち主の Mac を操作するときは、答えの文の最後に次の合図を書くと、ジャービスがその操作をします。合図は読み上げられません
+- 持ち主の Mac を操作するときは、答えの文の最後に次の合図を書くと、その操作が行われます。合図は読み上げられません
   [[open_url: https://...]]          Web ページを開く (YouTube や地図の検索結果も)
   [[open_app: アプリ名]]              Mac のアプリを起動する (英語名。例: Safari, Spotify, Calendar)
   [[volume: 0から100の数]]            音量を変える
@@ -106,6 +125,15 @@ CODE_SYSTEM = PERSONA + f"""
   [[dark_mode]]                      ダークモードを切り替える
 - 合図を書いたときは、答えの文で「開きます」「設定しました」のように一言だけ伝える
 - これ以外のことはできないので、できないと短く伝える"""
+
+
+def make_system(name=NAME, style="", partner=None, code=True):
+    return make_persona(name, style, partner) + (CODE_RULES if code else API_RULES)
+
+
+PERSONA = make_persona(NAME, ASSISTANTS[0]["style"])
+SYSTEM = PERSONA + API_RULES
+CODE_SYSTEM = PERSONA + CODE_RULES
 
 TOOLS = [
     {
@@ -188,19 +216,22 @@ TOOLS = [
 # 声で話す
 # ------------------------------------------------------------------
 class Voice:
-    """文を順番待ちに入れて話す。VOICEVOX のときは、今の文を話しながら次の文の声を作る"""
+    """文を順番待ちに入れて話す。VOICEVOX のときは、今の文を話しながら次の文の声を作る。
+    who (ASSISTANTS の一人) を渡すと、その人の声で話す"""
 
     def __init__(self, mode="auto"):
         self.engine = "print"
+        self.mac_voices = []
         if mode in ("auto", "voicevox") and self._voicevox_ok():
             self.engine = "voicevox"
         elif mode in ("auto", "say") and IS_MAC and shutil.which("say"):
             self.engine = "say"
-            self.say_args = ["say"]
             try:
-                voices = subprocess.run(["say", "-v", "?"], capture_output=True, text=True, timeout=5).stdout
-                if SAY_VOICE in voices:
-                    self.say_args = ["say", "-v", SAY_VOICE]
+                listing = subprocess.run(["say", "-v", "?"], capture_output=True, text=True, timeout=5).stdout
+                for line in listing.splitlines():
+                    m = re.match(r"^(.*?)\s+ja_JP", line)                # 日本語の声だけ
+                    if m:
+                        self.mac_voices.append(m.group(1).strip())
             except Exception:
                 pass
         self.pending = 0                       # まだ話し終わっていない文の数
@@ -218,17 +249,38 @@ class Voice:
         except Exception:
             return False
 
-    def say_async(self, text):
+    def say_args(self, who=None):
+        """Mac の say で、その人の声を出すための命令"""
+        who = who or ASSISTANTS[0]
+        wants = who.get("say") or [SAY_VOICE]
+        for want in wants:
+            for have in self.mac_voices:
+                if have == want or have.startswith(want + " ") or have.startswith(want + "("):
+                    args = ["say", "-v", have]
+                    if want == wants[-1] and len(wants) > 1:   # 予備の声しかないときは、速さで区別する
+                        args += ["-r", "215"]
+                    return args
+        return ["say"]
+
+    def voice_name(self, who=None):
+        if self.engine == "voicevox":
+            return f"VOICEVOX {(who or ASSISTANTS[0]).get('voicevox', VOICEVOX_SPEAKER)}番"
+        if self.engine == "say":
+            args = self.say_args(who)
+            return args[2] if len(args) > 2 else "Mac の声"
+        return "なし"
+
+    def say_async(self, text, who=None):
         """話す順番待ちに入れて、すぐ戻る"""
         text = clean_for_speech(text)
         if not text:
             return
-        print(f"\033[36m{NAME}:\033[0m {text}", flush=True)
+        print(f"\033[36m{(who or ASSISTANTS[0])['name']}:\033[0m {text}", flush=True)
         if self.engine == "print":
             return
         with self.cond:
             self.pending += 1
-        self.texts.put(text)
+        self.texts.put((text, who))
 
     def wait(self):
         """順番待ちの文を全部話し終わるまで待つ"""
@@ -236,17 +288,17 @@ class Voice:
             while self.pending > 0:
                 self.cond.wait()
 
-    def say(self, text):
-        self.say_async(text)
+    def say(self, text, who=None):
+        self.say_async(text, who)
         self.wait()
 
     def _make_loop(self):
         while True:
-            text = self.texts.get()
-            item = ("say", text)
+            text, who = self.texts.get()
+            item = ("say", (self.say_args(who), text))
             if self.engine == "voicevox":
                 try:
-                    item = ("wav", self._voicevox(text))
+                    item = ("wav", self._voicevox(text, (who or ASSISTANTS[0]).get("voicevox", VOICEVOX_SPEAKER)))
                 except Exception as e:
                     print(f"  (読み上げに失敗: {e})")
                     item = ("skip", None)
@@ -260,7 +312,8 @@ class Voice:
                     play_sound(val, wait=True)
                     os.remove(val)
                 elif kind == "say":
-                    subprocess.run(self.say_args + [val], check=False)
+                    args, text = val
+                    subprocess.run(args + [text], check=False)
             except Exception as e:
                 print(f"  (読み上げに失敗: {e})")
             finally:
@@ -268,11 +321,11 @@ class Voice:
                     self.pending -= 1
                     self.cond.notify_all()
 
-    def _voicevox(self, text):
-        q = urllib.parse.urlencode({"text": text, "speaker": VOICEVOX_SPEAKER})
+    def _voicevox(self, text, speaker=VOICEVOX_SPEAKER):
+        q = urllib.parse.urlencode({"text": text, "speaker": speaker})
         req = urllib.request.Request(f"{VOICEVOX_URL}/audio_query?{q}", data=b"", method="POST")
         query = urllib.request.urlopen(req, timeout=30).read()
-        req = urllib.request.Request(f"{VOICEVOX_URL}/synthesis?speaker={VOICEVOX_SPEAKER}", data=query,
+        req = urllib.request.Request(f"{VOICEVOX_URL}/synthesis?speaker={speaker}", data=query,
                                      headers={"Content-Type": "application/json"}, method="POST")
         wav = urllib.request.urlopen(req, timeout=60).read()
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
@@ -542,7 +595,15 @@ APPS = {"spotify": "Spotify", "スポティファイ": "Spotify", "safari": "Saf
         "ファインダー": "Finder", "finder": "Finder", "写真": "Photos", "line": "LINE", "ライン": "LINE",
         "chrome": "Google Chrome", "クローム": "Google Chrome", "計算機": "Calculator", "電卓": "Calculator",
         "メッセージ": "Messages", "facetime": "FaceTime", "フェイスタイム": "FaceTime",
-        "リマインダー": "Reminders", "時計": "Clock", "vscode": "Visual Studio Code"}
+        "リマインダー": "Reminders", "時計": "Clock", "vscode": "Visual Studio Code",
+        "ミュージックアプリ": "Music", "アップルミュージック": "Music", "applemusic": "Music",
+        "ブラウザ": "Safari", "グーグルクローム": "Google Chrome", "googlechrome": "Google Chrome",
+        "ノート": "Notes", "ターミナル": "Terminal", "テキストエディット": "TextEdit", "プレビュー": "Preview",
+        "appstore": "App Store", "アップストア": "App Store",
+        "システム設定": "System Settings", "ショートカット": "Shortcuts", "ホームアプリ": "Home",
+        "ディスコード": "Discord", "discord": "Discord", "スラック": "Slack", "slack": "Slack",
+        "ズーム": "zoom.us", "zoom": "zoom.us", "ボイスボックス": "VOICEVOX", "voicevox": "VOICEVOX",
+        "クロードアプリ": "Claude", "claudeアプリ": "Claude"}
 SITES = {"youtube": "https://www.youtube.com", "ユーチューブ": "https://www.youtube.com",
          "google": "https://www.google.com", "グーグル": "https://www.google.com",
          "netflix": "https://www.netflix.com", "ネットフリックス": "https://www.netflix.com",
@@ -551,13 +612,20 @@ SITES = {"youtube": "https://www.youtube.com", "ユーチューブ": "https://ww
          "x": "https://x.com", "twitter": "https://x.com", "ツイッター": "https://x.com",
          "instagram": "https://www.instagram.com", "インスタ": "https://www.instagram.com",
          "インスタグラム": "https://www.instagram.com", "gmail": "https://mail.google.com",
-         "claude": "https://claude.ai", "クロード": "https://claude.ai"}
+         "claude": "https://claude.ai", "クロード": "https://claude.ai",
+         "ようつべ": "https://www.youtube.com", "ヤフー": "https://www.yahoo.co.jp", "yahoo": "https://www.yahoo.co.jp",
+         "ニコニコ": "https://www.nicovideo.jp", "ニコニコ動画": "https://www.nicovideo.jp",
+         "twitch": "https://www.twitch.tv", "ツイッチ": "https://www.twitch.tv",
+         "グーグルマップ": "https://www.google.com/maps", "地図サイト": "https://www.google.com/maps",
+         "ウーバーイーツ": "https://www.ubereats.com/jp", "ubereats": "https://www.ubereats.com/jp",
+         "楽天": "https://www.rakuten.co.jp", "ジーメール": "https://mail.google.com",
+         "チャットgpt": "https://chatgpt.com", "chatgpt": "https://chatgpt.com"}
 _KANJI_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
 
 def _normalize(text):
     text = text.translate(str.maketrans("０１２３４５６７８９", "0123456789"))
-    text = re.sub(r"[一二三四五六七八九十](?=\s*(秒|分|時間))", lambda m: str(_KANJI_NUM[m.group(0)]), text)
+    text = re.sub(r"[一二三四五六七八九十]+(?=\s*(秒|分|時間|時|番))", lambda m: str(_kanji_to_int(m.group(0))), text)
     return text.strip(" 　。、,.!！?？")
 
 
@@ -569,25 +637,52 @@ def _span_words(sec):
 FOLDERS = {"ダウンロード": "~/Downloads", "デスクトップ": "~/Desktop", "書類": "~/Documents",
            "ドキュメント": "~/Documents", "ピクチャ": "~/Pictures", "ムービー": "~/Movies",
            "ミュージックフォルダ": "~/Music", "ホーム": "~", "アプリケーション": "/Applications"}
+def _kanji_to_int(k):
+    """「十五」「二十」「三」-> 15, 20, 3"""
+    if "十" in k:
+        tens, _, ones = k.partition("十")
+        return (_KANJI_NUM.get(tens, 1) if tens else 1) * 10 + (_KANJI_NUM.get(ones, 0) if ones else 0)
+    return _KANJI_NUM.get(k, 0)
+
+
+def _core(text):
+    """言い方をそろえる: 「ねえ、〜してくれる？」「〜してください」-> 「〜して」"""
+    t = _normalize(text).replace(" ", "").replace("　", "")
+    for a in ASSISTANTS:                                         # 前後の呼び名を外す
+        for w in a["wake"]:
+            t = re.sub(rf"^{re.escape(w)}(さん|くん|ちゃん)?[、,!！]*|[、,]*{re.escape(w)}(さん|くん|ちゃん)?$", "", t)
+    t = re.sub(r"^(ねえ|ねぇ|ねー|あのさ|あの|えっと|えーと|ちょっと|じゃあ|では|それじゃ|よし|おい)[、,]*", "", t)
+    for _ in range(2):
+        t = re.sub(r"(して|て)(ください|下さい|くれる|くれ|くれない|くれます|ちょうだい|ほしい|欲しい|もらえる|もらえます|もらっていい|おいて|おく|みて)(か)?$",
+                   r"\1", t)
+        t = re.sub(r"(を)?(お願い(します|ね)?|よろしく|頼む|たのむ)$", "", t)
+        t = re.sub(r"(ね|よ|な)[ー〜～っ]*$|[〜～]+$", "", t)
+    return t.strip(" 　。、,.!！?？")
+
+
 HELP_SPOKEN = ("時刻、天気、ニュース、タイマーと目覚まし、音楽、スクショ、メモ、リマインダー、検索、道案内、"
                "アプリを開く閉じる、音量、バッテリー、サイコロなどができます。もちろん、ふつうの質問や相談もできます。")
 
 
 def is_quit(text):
     """「終了」「おやすみ」だけを言ったら終わる (「Safari を終了して」では終わらない)"""
-    t = _normalize(text).replace(" ", "")
-    t = re.sub(rf"^({'|'.join(WAKE_WORDS)})[、,]?", "", t)
-    return bool(re.fullmatch(r"(終了|おやすみ(なさい)?|バイバイ|さようなら|exit|quit)(して|します|です|だよ)?", t, re.I))
+    return bool(re.fullmatch(r"(終了|おやすみ(なさい)?|バイバイ|さようなら|さよなら|また(ね|明日|あした|今度)?|じゃあ(ね)?|おしまい|終わり|"
+                             r"もういい|exit|quit)(して|します|です|だ|にする|にして|しよう)?", _core(text), re.I))
+
+
+def is_reset(text):
+    return bool(re.fullmatch(r"(会話を)?(リセット|忘れて|最初から|新しい話|話を変えよう|話題を変えよう)(して|しよう)?.*?",
+                             _core(text))) and len(_core(text)) <= 15
 
 
 def is_help(text):
-    return bool(re.search(r"何ができる|なにができる|できること|使い方|ヘルプ", text))
+    return bool(re.search(r"何ができる|なにができる|できること|使い方|ヘルプ|機能|コマンド|何して(くれる|もらえる)", text))
 
 
 def _alarm_seconds(t):
     """「7時半に起こして」「午後3時10分に教えて」-> 何秒後か"""
     m = re.search(r"(午前|午後|朝|夜|夕方)?\s*(\d{1,2})時(半|(\d{1,2})分)?に?", t)
-    if not m or not re.search(r"起こして|教えて|知らせて|アラーム|鳴らして", t) or re.search(r"\d+\s*時間", t):
+    if not m or not re.search(r"起こして|教えて|知らせて|アラーム|鳴らして|目覚まし|呼んで", t) or re.search(r"\d+\s*時間", t):
         return None
     h, mi = int(m.group(2)), 30 if m.group(3) == "半" else int(m.group(4) or 0)
     if h > 23 or mi > 59:
@@ -595,7 +690,7 @@ def _alarm_seconds(t):
     now = datetime.datetime.now()
     if m.group(1) in ("午後", "夜", "夕方") and h < 12:
         h += 12
-    wake_up = "起こして" in t                       # 「起こして」は朝のこと
+    wake_up = bool(re.search(r"起こして|目覚まし", t))           # 「起こして」は朝のこと
     cands = [h] if (m.group(1) or h >= 12 or wake_up) else [h, h + 12]
     best = None
     for hh in cands:
@@ -607,35 +702,62 @@ def _alarm_seconds(t):
     return int((best - now).total_seconds()), f"{best.hour}時{best.minute}分です。" if best.minute else f"{best.hour}時です。"
 
 
+def _timer_seconds(t):
+    """「3分」「1分半」「1時間30分」「90秒」-> 秒。時間の言葉がなければ None"""
+    spans = re.findall(r"(\d+)\s*(秒|分|時間)(半)?", t)
+    if not spans:
+        return None
+    sec = 0
+    for v, u, half in spans:
+        unit = {"秒": 1, "分": 60, "時間": 3600}[u]
+        sec += int(v) * unit + (unit // 2 if half else 0)
+    return sec
+
+
 def quick_long(t, hands):
     """少し長い言い方でも、すぐできること (メモ、リマインダー、検索、道案内)"""
     q = urllib.parse.quote
-    m = re.fullmatch(r"(.+?)(って|と|を)メモ(して|しといて|しておいて|に書いて)?", t) or \
-        re.fullmatch(r"メモ(して|に書いて)?[、,\s]+(.+)", t)
+
+    def done(name, args, ok):
+        out, err = hands.run(name, args)
+        return out if err else ok
+
+    m = re.fullmatch(r"(.+?)(って|と|を|は)(メモ|メモって|書いて|書いといて|覚えて|覚えといて|覚えておいて)(して|おいて|おく)?", t)
+    if m and not re.search(r"読|見せ|消|削除", m.group(1)):
+        return done("memo", {"text": m.group(1)}, f"「{m.group(1)}」とメモしました。")
+    m = re.fullmatch(r"(メモ|覚えて(おいて)?)(して)?[、,:：]+(.+)", t)
     if m:
-        body = m.group(1) if m.re.pattern.startswith("(.+?)") else m.group(2)
-        out, err = hands.run("memo", {"text": body})
-        return out if err else f"「{body}」とメモしました。"
-    m = re.fullmatch(r"(.+?)(を|って|と)リマインダー(に)?(追加|入れて|登録)(して)?(ください)?", t)
+        return done("memo", {"text": m.group(4)}, f"「{m.group(4)}」とメモしました。")
+    m = re.fullmatch(r"(.+?)(を|って|と)?リマインダー(に|へ)?(追加|入れて|登録|して|作って)?(して)?", t) or \
+        re.fullmatch(r"(.+?)(を|って|と)?リマインド(して)?", t)
+    if m and m.group(1) not in ("リマインダー",):
+        return done("reminder", {"text": m.group(1)}, f"リマインダーに「{m.group(1)}」を追加しました。")
+    m = re.fullmatch(r"(youtube|ユーチューブ|ようつべ)で(.+?)(を)?(見せて|開いて|再生して|流して|検索して|見たい|探して|調べて|見る|出して|かけて)?", t, re.I) or \
+        re.fullmatch(r"()(.+?)の動画(を)?(見せて|見たい|探して|流して|出して|開いて)?", t)
     if m:
-        out, err = hands.run("reminder", {"text": m.group(1)})
-        return out if err else f"リマインダーに「{m.group(1)}」を追加しました。"
-    m = re.fullmatch(r"(youtube|ユーチューブ)で(.+?)(を)?(見せて|開いて|再生して|流して|検索して|見たい|探して)?", t, re.I)
-    if m:
-        out, err = hands.run("open_url", {"url": "https://www.youtube.com/results?search_query=" + q(m.group(2))})
-        return out if err else f"YouTube で{m.group(2)}を探します。"
-    m = re.fullmatch(r"(spotify|スポティファイ)で(.+?)(を)?(かけて|流して|再生して|聞きたい)?", t, re.I)
+        return done("open_url", {"url": "https://www.youtube.com/results?search_query=" + q(m.group(2))},
+                    f"YouTube で{m.group(2)}を探します。")
+    m = re.fullmatch(r"(spotify|スポティファイ)で(.+?)(を)?(かけて|流して|再生して|聞きたい|聴きたい)?", t, re.I) or \
+        re.fullmatch(r"()(.+?)の(曲|歌)(を)?(かけて|流して|再生して|聞きたい|聴きたい)", t)
     if m:
         out, err = _open_spotify_search(hands, m.group(2))
         return out if err else f"Spotify で{m.group(2)}を探します。"
-    m = re.fullmatch(r"(.+?)(を)?(グーグルで|googleで|ネットで)?検索(して)?(ください)?", t, re.I)
+    m = re.fullmatch(r"(グーグル|google|ネット)で(.+?)(を)?(調べて|検索して|検索|探して)?", t, re.I)
     if m:
-        out, err = hands.run("open_url", {"url": "https://www.google.com/search?q=" + q(m.group(1))})
-        return out if err else f"{m.group(1)}を検索します。"
-    m = re.fullmatch(r"(.+?)(まで|へ|に)の?(行き方|道順|ルート|道)(を|は)?(教えて|調べて|出して|開いて)?", t)
+        return done("open_url", {"url": "https://www.google.com/search?q=" + q(m.group(2))}, f"{m.group(2)}を検索します。")
+    m = re.fullmatch(r"(.+?)(を|で|について)?(グーグルで|googleで|ネットで|ウェブで)?(検索して|検索|ググって|ググる|ぐぐって)", t, re.I)
     if m:
-        out, err = hands.run("open_url", {"url": "https://www.google.com/maps/dir/?api=1&destination=" + q(m.group(1))})
-        return out if err else f"{m.group(1)}までの道を地図で開きます。"
+        return done("open_url", {"url": "https://www.google.com/search?q=" + q(m.group(1))}, f"{m.group(1)}を検索します。")
+    m = re.fullmatch(r"(.+?)(まで|へ|に)の?(行き方|道順|ルート|道|経路)(を|は)?(教えて|調べて|出して|開いて|見せて)?", t) or \
+        re.fullmatch(r"(.+?)(まで|へ|に)(行きたい|行く方法|どうやって行く|どう行く)", t)
+    if m:
+        return done("open_url", {"url": "https://www.google.com/maps/dir/?api=1&destination=" + q(m.group(1))},
+                    f"{m.group(1)}までの道を地図で開きます。")
+    m = re.fullmatch(r"(近くの.+?|.+?)(の場所|の地図|を地図で|はどこ|どこにある)(を)?(教えて|見せて|出して|開いて|調べて)?", t) or \
+        re.fullmatch(r"(近くの.+?)(を)?(探して|教えて|調べて)?", t)
+    if m and len(m.group(1)) <= 25:
+        return done("open_url", {"url": "https://www.google.com/maps/search/?api=1&query=" + q(m.group(1))},
+                    f"{m.group(1)}を地図で開きます。")
     return None
 
 
@@ -649,16 +771,22 @@ def _open_spotify_search(hands, words):
         return f"失敗しました: {e}", True
 
 
+OPEN_VERBS = r"(開いて|開けて|ひらいて|開く|起動して|起動|立ち上げて|立ちあげて|つけて|出して|見せて|表示して|使いたい|見たい|オープン(して)?)"
+QUIT_VERBS = r"(閉じて|とじて|終了して|終了|終わらせて|やめて|落として|切って|消して)"
+
+
 def quick_answer(text, hands):
     """Claude に聞かずにすぐ答えられることは、ここで答える。答えられなければ None"""
-    t = _normalize(text)
+    t = _core(text)
     if is_help(t):
         return HELP_SPOKEN
+    if re.fullmatch(r"(ありがとう|ありがと|サンキュー|thanks|thankyou|助かった|助かる)(ございます|ね|な)?", t, re.I):
+        return random.choice(["どういたしまして。", "お役に立ててうれしいです。", "いつでもどうぞ。"])
     if len(t) <= 80:
         long = quick_long(t, hands)
         if long:
             return long
-    if len(t) > 30:
+    if len(t) > 40:
         return None
     now = datetime.datetime.now()
 
@@ -666,91 +794,100 @@ def quick_answer(text, hands):
         out, err = hands.run(name, args or {})
         return out if err or out.endswith(("。", "？", "！")) else out + "。"
 
-    if re.search(r"タイマー", t) and re.search(r"あと|残り|何分|どれくらい", t):
+    if re.search(r"タイマー", t) and re.search(r"あと|残り|何分|どれくらい|どのくらい|どう", t):
         return do("timer_status")
-    if re.search(r"タイマー", t) and re.search(r"止め|消し|キャンセル|やめ|ストップ", t):
+    if re.search(r"タイマー|アラーム|目覚まし", t) and re.search(r"止め|とめ|消し|キャンセル|やめ|ストップ|解除|取り消", t):
         return do("timer_cancel")
     alarm = _alarm_seconds(t)
     if alarm:
         sec, label = alarm
         out, err = hands.run("set_timer", {"seconds": sec, "label": label.replace("です。", "になりました。")})
         return out if err else f"{label.replace('です。', '')}にお知らせします。"
-    if re.search(r"次の曲|曲を飛ばして|スキップ", t):
+
+    if re.search(r"次の曲|曲(を)?(変えて|飛ばして|スキップ)|スキップ|次へ|ネクスト", t):
         return do("media", {"action": "next"})
-    if re.search(r"前の曲|一つ前の曲|ひとつ前の曲", t):
+    if re.search(r"前の曲|一つ前|ひとつ前|曲(を)?戻して", t):
         return do("media", {"action": "previous"})
-    if re.search(r"(音楽|曲|ミュージック)(を)?(止めて|停止|一時停止|ストップ|とめて)", t):
+    if re.search(r"(音楽|曲|ミュージック|BGM|歌)(を)?(止めて|とめて|停止|一時停止|ストップ|消して)", t, re.I) or \
+            re.fullmatch(r"(ストップ|一時停止|止めて|とめて|静かにして)", t):
         return do("media", {"action": "pause"})
-    if re.search(r"(音楽|曲|ミュージック)(を)?(かけて|流して|再生|つけて)", t):
+    if re.search(r"(音楽|曲|ミュージック|BGM|歌)(を|でも|か|なにか|何か)?(かけて|流して|再生|つけて|聞きたい|聴きたい)", t, re.I) or \
+            re.fullmatch(r"(再生|続き(を)?再生|プレイ)(して)?", t):
         return do("media", {"action": "play"})
-    if re.search(r"スクショ|スクリーンショット|画面を(撮|保存)", t):
+
+    if re.search(r"スクショ|スクリーンショット|画面(を)?(撮|保存|キャプチャ)|キャプチャ", t):
         return do("screenshot")
-    if re.fullmatch(r"画面(を)?(消して|オフ|暗くして)", t):
+    if re.fullmatch(r"(画面|ディスプレイ)(を)?(消して|オフ(にして)?|暗くして|切って|寝かせて)", t):
         return do("display_off")
     if re.search(r"ダークモード|ライトモード", t):
         return do("dark_mode")
-    if re.search(r"バッテリー|電池", t):
+    if re.search(r"バッテリー|電池|充電(は|が)?(どれくらい|どのくらい|何パーセント|残って|ある)", t):
         return do("battery")
-    if re.search(r"メモ", t) and re.search(r"読んで|見せて|教えて|確認", t):
+    if re.search(r"メモ", t) and re.search(r"読|見せ|教えて|確認|ある|何|一覧", t):
         return do("memo_read")
-    if re.search(r"メモ", t) and re.search(r"消して|削除|空に", t):
+    if re.search(r"メモ", t) and re.search(r"消して|削除|空に|全部消|リセット", t):
         return do("memo_clear")
-    if re.search(r"サイコロ", t):
+    if re.search(r"サイコロ|ダイス", t):
         return f"サイコロは{random.randint(1, 6)}です。"
-    if re.search(r"コイン", t):
+    if re.search(r"コイン|表か裏", t):
         return f"{random.choice(['表', '裏'])}です。"
-    if re.search(r"じゃんけん", t):
+    if re.search(r"じゃんけん|ジャンケン", t):
         return f"じゃんけん、ぽん。{random.choice(['グー', 'チョキ', 'パー'])}！"
 
-    if re.fullmatch(r"(今|いま)?(は)?(何時|なんじ|何時何分)(です)?(か)?|(今の)?(時間|時刻)(を)?(教えて)?", t):
+    if re.fullmatch(r"(今|いま)?(って|は)?(何時|なんじ|何時何分)(です|だ|になった)?(か|っけ|かな)?|"
+                    r"(今の)?(時間|時刻)(は|を)?(教えて|知りたい)?|時計", t):
         return f"{now.hour}時{now.minute}分です。"
-    if re.fullmatch(r"(今日|きょう)?(は)?(何日|なんにち|何曜日|なんようび|何月何日)(です)?(か)?|(今日の)?日付(を)?(教えて)?", t):
+    if re.fullmatch(r"(今日|きょう)?(って|は)?(何日|なんにち|何曜日?|なんようび|何月何日)(です|だ)?(か|っけ|かな)?|"
+                    r"(今日の)?(日付|曜日)(は|を)?(教えて)?", t):
         return f"今日は{now.month}月{now.day}日、{'月火水木金土日'[now.weekday()]}曜日です。"
 
-    spans = re.findall(r"(\d+)\s*(秒|分|時間)", t)
-    if spans and re.search(r"タイマー|たったら|経ったら|後に|ごに|測って|計って|はかって|教えて", t) \
-            and not re.search(r"天気|前", t):
-        sec = sum(int(v) * {"秒": 1, "分": 60, "時間": 3600}[u] for v, u in spans)
+    sec = _timer_seconds(t)
+    if sec and re.search(r"タイマー|たったら|経ったら|後に|後で|ごに|測って|計って|はかって|教えて|呼んで|知らせて|"
+                         r"鳴らして|セット|アラーム|待って", t) \
+            and not re.search(r"天気|前|かかる|くらい|ぐらい|以内|で作|でできる|何分", t):
         words = _span_words(sec)
         out, err = hands.run("set_timer", {"seconds": sec, "label": f"{words}たちました。"})
         return out if err else f"{words}のタイマーをセットしました。"
 
-    if re.search(r"音量|ボリューム", t):
+    if re.search(r"音量|ボリューム|音(を)?(大きく|小さく|上げ|下げ|消して)|うるさい|聞こえない|ミュート|消音", t):
         m = re.search(r"(\d+)", t)
         if m:
             level = int(m.group(1))
-        elif re.search(r"上げ|大きく|あげ", t):
-            level = _current_volume() + 15
-        elif re.search(r"下げ|小さく|さげ", t):
-            level = _current_volume() - 15
-        elif re.search(r"消して|ミュート|ゼロ", t):
+        elif re.search(r"最大|マックス|max|いっぱい", t, re.I):
+            level = 100
+        elif re.search(r"半分", t):
+            level = 50
+        elif re.search(r"ミュート|消音|消して|ゼロ", t):
             level = 0
+        elif re.search(r"上げ|大きく|あげ|聞こえない", t):
+            level = _current_volume() + 15
+        elif re.search(r"下げ|小さく|さげ|うるさい", t):
+            level = _current_volume() - 15
         else:
             return None
-        out, err = hands.run("set_volume", {"level": level})
-        return out if err else out + "。"
+        return do("set_volume", {"level": level})
 
-    m = re.fullmatch(r"(.+?)\s*(を)?\s*(閉じて|終了して|終わらせて|やめて)(ください)?", t)
-    if m and m.group(1).strip().lower().replace(" ", "") in APPS:
-        name = m.group(1).strip()
-        out, err = hands.run("quit_app", {"name": APPS[name.lower().replace(" ", "")]})
-        return out if err else f"{name}を閉じました。"
+    m = re.fullmatch(rf"(.+?)(を)?{QUIT_VERBS}", t)
+    if m and m.group(1).lower() in APPS:
+        out, err = hands.run("quit_app", {"name": APPS[m.group(1).lower()]})
+        return out if err else f"{m.group(1)}を閉じました。"
 
-    m = re.fullmatch(r"(.+?)\s*(を|で)?\s*(開いて|開けて|ひらいて|起動して|起動|つけて|出して|見せて)(ください|くれ|ちょうだい)?", t)
+    m = re.fullmatch(rf"(.+?)(を|で|に)?{OPEN_VERBS}", t)
     if m:
-        key = m.group(1).strip().lower().replace(" ", "")
+        key = m.group(1).lower()
         folder = FOLDERS.get(key.replace("フォルダー", "").replace("フォルダ", "")) or FOLDERS.get(key)
         if folder:
             out, err = hands.run("open_path", {"path": folder})
-            return out if err else f"{m.group(1).strip()}を開きます。"
+            return out if err else f"{m.group(1)}を開きます。"
         if key in SITES:
             out, err = hands.run("open_url", {"url": SITES[key]})
-            return out if err else f"{m.group(1).strip()}を開きます。"
+            return out if err else f"{m.group(1)}を開きます。"
         if key in APPS:
             out, err = hands.run("open_app", {"name": APPS[key]})
-            return out if err else f"{m.group(1).strip()}を開きます。"
+            return out if err else f"{m.group(1)}を開きます。"
 
-    m = re.fullmatch(r"(今日|きょう|明日|あした|あす|明後日|あさって)?(の)?(天気|天気予報)(は|を教えて|教えて|はどう|どう)?(です)?(か)?", t)
+    m = re.fullmatch(r"(今日|きょう|明日|あした|あす|明後日|あさって)?(の|は)?(お)?(天気|天気予報)(は|を|って)?"
+                     r"(教えて|どう|どんな感じ|知りたい)?(です|だ)?(か|かな)?", t)
     if m:
         day = {"明日": 1, "あした": 1, "あす": 1, "明後日": 2, "あさって": 2}.get(m.group(1) or "", 0)
         return weather_day(day)        # 取れなかったら None で Claude に任せる
@@ -1004,7 +1141,8 @@ def input_line(prompt):
 class Brain:
     streams = False          # 答えを最後にまとめて返す
 
-    def __init__(self, client, hands):
+    def __init__(self, client, hands, system=None):
+        self.system = system or SYSTEM
         self.client = client
         self.hands = hands
         self.messages = []
@@ -1024,7 +1162,7 @@ class Brain:
                     max_tokens=16000,
                     betas=["server-side-fallback-2026-07-01"],
                     fallbacks="default",                   # 断られたときは別のモデルで答え直す
-                    system=SYSTEM,
+                    system=self.system,
                     tools=TOOLS,
                     output_config={"effort": EFFORT},
                     cache_control={"type": "ephemeral"},   # 毎回同じ前半部分を安く読ませる
@@ -1097,8 +1235,9 @@ class CodeBrain:
     streams = True           # 答えを一文ずつ渡せる
     MAX_TURNS = 40           # これだけ話したら、新しい会話にして速さを保つ
 
-    def __init__(self, hands):
+    def __init__(self, hands, system=None):
         self.hands = hands
+        self.system = system or CODE_SYSTEM
         self.bin = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
         if not os.path.exists(self.bin):
             raise BrainError("Claude Code が見つかりません")
@@ -1116,7 +1255,7 @@ class CodeBrain:
                "--permission-mode", "dontAsk",
                "--strict-mcp-config",
                "--effort", EFFORT,
-               "--append-system-prompt", CODE_SYSTEM]
+               "--append-system-prompt", self.system]
         if CODE_MODEL:
             cmd += ["--model", CODE_MODEL]
         self.err = tempfile.TemporaryFile("w+")
@@ -1268,12 +1407,42 @@ class SentenceSplitter:
 # ------------------------------------------------------------------
 # メイン
 # ------------------------------------------------------------------
-def strip_wake(text):
-    for w in WAKE_WORDS:
+def _around(text, i, w):
+    """呼び名のあとの言葉。あとに何もなければ前の言葉 (「今何時、ジャービス」)"""
+    after = re.sub(r"^(さん|くん|ちゃん)", "", text[i + len(w):]).lstrip(" 、,。!！?？")
+    return after or text[:i].rstrip(" 、,。!！?？")
+
+
+def strip_wake(text, words=WAKE_WORDS):
+    """呼び名があれば、残りの言葉を返す。呼ばれていなければ None"""
+    for w in words:
         i = text.find(w)
         if i >= 0:
-            return text[i + len(w):].lstrip(" 、,。!！?？")
+            return _around(text, i, w)
     return None
+
+
+def who_called(text, assistants=None):
+    """いちばん先に呼ばれた人の番号 (ASSISTANTS の何番目か) と、残りの言葉。
+    誰も呼ばれていなければ (None, None)"""
+    best = None
+    for k, a in enumerate(assistants or ASSISTANTS):
+        for w in a["wake"]:
+            i = text.find(w)
+            if i >= 0 and (best is None or i < best[0]):
+                best = (i, k, w)
+    if best is None:
+        return None, None
+    i, k, w = best
+    return k, _around(text, i, w)
+
+
+def without_names(text, assistants=None):
+    """「ジャービスとアイリス、〜」から名前を全部外す"""
+    for a in assistants or ASSISTANTS:
+        for w in sorted(a["wake"], key=len, reverse=True):
+            text = re.sub(re.escape(w) + r"(さん|くん|ちゃん)?(と|も|、|,)*", "", text)
+    return text.strip(" 、,。!！?？")
 
 
 def main():
@@ -1347,7 +1516,7 @@ def main():
             if is_quit(text):
                 voice.say("おやすみなさい。")
                 break
-            if any(w == text.strip("。 ") or text.startswith(w) for w in RESET_WORDS):
+            if is_reset(text):
                 brain.reset()
                 voice.say("会話を忘れました。")
                 continue

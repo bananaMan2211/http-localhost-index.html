@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
 """
 jarvis_app.py
-ジャービスを、ターミナルではなく「光る球のウィンドウ」で動かす。文字は打たなくていい。
+ジャービスとアイリスの二人を、ターミナルではなく「光る球のウィンドウ」で動かす。文字は打たなくていい。
 
   python3 jarvis_app.py              ウィンドウが開く。「ジャービス、今何時？」と呼びかけるだけ
   python3 jarvis_app.py --fullscreen 全画面で開く
 
 話しかけ方:
-  - 「ジャービス、明日の天気は？」のように、名前を呼んでから話す
-  - 手を「パンパン」と2回たたくと「はい、お呼びですか？」と返事して、そのまま聞いてくれる
+  - 「ジャービス、明日の天気は？」「アイリス、何か面白い話して」のように、名前を呼んでから話す
+  - 球をクリックすると、その人が聞いてくれる (Tab キーでも切り替えられる)
+  - 「二人で〇〇について話して」と言うと、二人が会話する (クリックかスペースで止まる)
+  - 「二人とも〇〇」と言うと、二人とも答える
+  - 手を「パンパン」と2回たたくと返事して、そのまま聞いてくれる
   - 右の「できること」は、番号を言う (「1番」) か、数字キーかクリックで選べる
   - H キーか「何ができる？」で、できること一覧が出る
-  - 名前を呼ばなくても、ウィンドウをクリックするかスペースキーを押せば、そのまま聞いてくれる
-  - ジャービスが答えたあと 8 秒間は、名前を呼ばずに続けて話せる
+  - 名前を呼ばなくても、スペースキーを押せば、そのまま聞いてくれる
+  - 答えたあと 8 秒間は、名前を呼ばずに続けて話せる (最後に答えた人が聞く)
   - 「終了」「おやすみ」と言うとウィンドウが閉じる
 
-キー: 1〜8 = できること / H = できること一覧 / スペース = 話す / F = 全画面の切り替え / ESC = 終了
+二人の名前、話し方、声、色は jarvis.py の ASSISTANTS で変えられる。
+
+キー: 1〜9 = できること / Tab = 話す相手を切り替え / H = できること一覧 / スペース = 話す /
+      F = 全画面の切り替え / ESC = 終了
 同じフォルダに jarvis.py が必要 (頭脳、耳、声、Mac の操作はそちらを使う)。
 """
 
@@ -41,7 +47,11 @@ except ImportError:
 
 FOLLOW_UP_SECONDS = 8.0      # 答えたあと、名前を呼ばずに話せる時間
 PUSH_WAIT_SECONDS = 8.0      # クリックしてから話し始めるまで待つ時間
-CLAP_REPLY = "はい、お呼びですか？"
+A = J.ASSISTANTS            # アシスタントたち (jarvis.py で決める)
+TWO = len(A) >= 2
+DIALOG_TURNS = 6            # 「二人で話して」のとき、何回やりとりするか
+CLAP_REPLIES = ["はい、お呼びですか？", "はーい、なになに？"]
+BYES = ["おやすみなさい。", "またね！"]
 
 # できること (番号で選べる)。(見出し, 説明, ジャービスに言うこと)。自由に書きかえてよい
 MENU = [
@@ -54,11 +64,13 @@ MENU = [
     ("スクショ", "画面を撮ってデスクトップへ", "スクショ撮って"),
     ("メモを読む", "メモしたことを読み上げ", "メモ読んで"),
 ]
+if TWO:
+    MENU.append(("二人の雑談", "二人が好きな話をする", "二人で好きなことについて話して"))
 
 # 状態ごとの色 (R, G, B) と、画面に出す言葉
 STATES = {
     "starting": ((70, 90, 140), "起動しています"),
-    "idle":     ((40, 120, 255), f"「{J.NAME}」と呼ぶか、手をパンパン"),
+    "idle":     ((40, 120, 255), "「" + "」か「".join(a["name"] for a in A) + "」と呼ぶか、手をパンパン"),
     "listening": ((0, 230, 255), "聞いています"),
     "thinking": ((170, 80, 255), "考えています"),
     "speaking": ((255, 150, 60), "話しています"),
@@ -84,6 +96,9 @@ class Shared:
         self.weather = ""         # 左の天気の欄
         self.ticker = ""          # 下に流れるニュース
         self.help = False         # できること一覧を出しているか
+        self.active = 0           # 今、話を聞く人 (A の何番目か)
+        self.speaker = 0          # 今、話している人
+        self.reply_who = 0        # 字幕の答えを言った人
 
     def set_level(self, v):
         self.level = max(v, self.level * 0.6)
@@ -100,16 +115,27 @@ class ScreenVoice(J.Voice):
         super().__init__(mode)
         self.shared = shared
 
-    def say(self, text):
+    def _who(self, who):
+        """誰が話すか。指定がなければ、今の相手"""
+        who = who or A[self.shared.active]
+        return who, next((i for i, a in enumerate(A) if a is who), 0)
+
+    def say(self, text, who=None):
         """ひとまとまりの返事"""
+        who, k = self._who(who)
         self.shared.reply = J.clean_for_speech(text)
-        self.say_async(text)
+        self.shared.reply_who = self.shared.speaker = k
+        self.say_async(text, who)
         self.wait()
 
-    def say_part(self, text):
+    def say_part(self, text, who=None):
         """流れてくる返事の一文。画面には続けて足していく"""
+        who, k = self._who(who)
+        if self.shared.reply_who != k:
+            self.shared.reply = ""
         self.shared.reply += J.clean_for_speech(text)
-        self.say_async(text)
+        self.shared.reply_who = self.shared.speaker = k
+        self.say_async(text, who)
 
 
 _NUM = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9,
@@ -129,14 +155,47 @@ def menu_number(text):
     return n if n and n <= len(MENU) else None
 
 
+TALK_RE = re.compile(r"(二人|ふたり|2人|みんな)(だけ)?で(一緒に)?(.*?)(について|のこと|の話)?(を)?"
+                     r"(話して|話し合って|しゃべって|喋って|会話して|雑談して|おしゃべりして|相談して|議論して|トークして)")
+
+
+def talk_topic(text):
+    """「二人で〇〇について話して」なら〇〇 (話題がなければ「好きなこと」)。違えば None"""
+    m = TALK_RE.search(J._core(J.without_names(text)))
+    if not m:
+        return None
+    return m.group(4).strip("、, を") or "好きなこと"
+
+
+def _names_re():
+    return "|".join(re.escape(w) for a in A for w in sorted(a["wake"], key=len, reverse=True))
+
+
+def both_question(text):
+    """「二人とも〇〇」「ジャービスとアイリス、〇〇」なら〇〇。違えば None"""
+    t = J._normalize(text).strip()
+    t = re.sub(r"^(ねえ|ねぇ|あのさ|あの|えっと|ちょっと)[、,\s]*", "", t)
+    m = re.match(r"(二人とも|ふたりとも|2人とも|みんな|両方)(は|に|、|,|\s)*(.+)", t)
+    if m:
+        return J.without_names(m.group(3)) or None
+    n = _names_re()
+    if re.match(rf"({n})(さん|くん|ちゃん)?(と|も)[、,\s]*({n})", t):
+        return J.without_names(t) or None
+    return None
+
+
 # ------------------------------------------------------------------
 # 聞いて、考えて、答える (画面とは別のスレッドで動く)
 # ------------------------------------------------------------------
-def worker(shared, ears, brain, voice, hands, brain_kind):
+def worker(shared, ears, brains, voice, hands, brain_kind):
+    """brains は A と同じ順に並んだ頭脳 (一人に一つ)"""
     def cancel_any():
         return shared.quit
 
     def cancel_idle():
+        return shared.quit or shared.push or shared.pick is not None
+
+    def interrupted():
         return shared.quit or shared.push or shared.pick is not None
 
     def confirm_by_voice(prompt):
@@ -152,30 +211,80 @@ def worker(shared, ears, brain, voice, hands, brain_kind):
 
     J.input_line = confirm_by_voice
 
-    def handle(text, shown=None):
-        """聞いたことに答える。終わるなら False"""
+    def others(k):
+        return [i for i in range(len(A)) if i != k]
+
+    def ask_as(k, prompt):
+        """k 番目の人に聞いて、その人の声で答える。答えの文を返す"""
+        who = A[k]
+        shared.active = k
+        shared.state = "thinking"
+        shared.reply, shared.reply_who = "", k
+        brain = brains[k]
+        if brain.streams:
+            reply = brain.ask(prompt, on_sentence=lambda part: voice.say_part(part, who))   # できた文から話す
+            voice.wait()
+        else:
+            reply = brain.ask(prompt)
+            voice.say(reply, who)
+        return reply
+
+    def converse(topic, first):
+        """二人で話す。クリックかスペースで止まる"""
+        order = [first] + others(first)
+        partner = A[order[1]]["name"]
+        prompt = (f"(持ち主が、あなたと{partner}が「{topic}」について話すのを聞きたいそうです。"
+                  f"{partner}に話しかけて、話を始めてください。1〜2文で。)")
+        for i in range(DIALOG_TURNS):
+            if interrupted():
+                break
+            k = order[i % len(order)]
+            if i == DIALOG_TURNS - 1:
+                prompt += " これで最後なので、話を締めくくってください。"
+            reply = ask_as(k, prompt)
+            prompt = (f"({A[k]['name']}があなたに話しかけました: 「{J.clean_for_speech(reply)}」) "
+                      f"1〜2文で返事をしてください。")
+
+    def ask_both(question, first):
+        """二人とも答える。あとの人は、前の人の答えを知っている"""
+        said = ask_as(first, question)
+        for k in others(first):
+            if interrupted():
+                break
+            said = ask_as(k, f"{question}\n({A[first]['name']}はこう答えました: 「{J.clean_for_speech(said)}」。"
+                             f"同じことは言わずに、あなたらしく短く答えてください。)")
+
+    def handle(text, k=None, shown=None, heard=None):
+        """聞いたことに答える。終わるなら False。heard は名前を外す前の言葉"""
+        k = shared.active if k is None else k
+        shared.active = k
+        who = A[k]
+        heard = heard or text
         shared.notice = ""
-        shared.you = shown or text
+        shared.you = shown or heard
         shared.reply = ""
         print(f"\033[33mあなた:\033[0m {shared.you}")
         if J.is_quit(text):
-            voice.say("おやすみなさい。")
+            for i in [k] + others(k):
+                voice.say(BYES[i % len(BYES)], A[i])
             return False
         shared.help = J.is_help(text)                       # 「何ができる？」なら一覧を出す
-        if any(w == text.strip("。 ") or text.startswith(w) for w in J.RESET_WORDS):
-            brain.reset()
-            voice.say("会話を忘れました。")
+        topic = talk_topic(heard) if TWO else None
+        both = both_question(heard) if TWO and topic is None else None
+        if J.is_reset(text):
+            for b in brains:
+                b.reset()
+            voice.say("会話を忘れました。", who)
+        elif topic:
+            converse(topic, k)
+        elif both:
+            ask_both(both, k)
         else:
             quick = J.quick_answer(text, hands)            # 時刻やタイマーなどは、その場で答える
             if quick:
-                voice.say(quick)
+                voice.say(quick, who)
             else:
-                shared.state = "thinking"
-                if brain.streams:
-                    brain.ask(text, on_sentence=voice.say_part)   # できた文から話し始める
-                    voice.wait()
-                else:
-                    voice.say(brain.ask(text))
+                ask_as(k, text)
         shared.follow_until = time.time() + FOLLOW_UP_SECONDS
         return True
 
@@ -183,7 +292,10 @@ def worker(shared, ears, brain, voice, hands, brain_kind):
         title, _, command = MENU[n - 1]
         return handle(command, shown=f"{n}. {title}")
 
-    voice.say(f"{J.NAME}、起動しました。")
+    voice.say(f"{A[0]['name']}、起動しました。", A[0])
+    for i in others(0):
+        voice.say(f"{A[i]['name']}も、準備オッケーです！", A[i])
+    shared.active = 0
     shared.follow_until = time.time() + FOLLOW_UP_SECONDS
 
     while not shared.quit:
@@ -214,7 +326,7 @@ def worker(shared, ears, brain, voice, hands, brain_kind):
                 print("  (拍手を聞きました)")
                 J.chime()
                 shared.you = "(パンパン)"
-                voice.say(CLAP_REPLY)
+                voice.say(CLAP_REPLIES[shared.active % len(CLAP_REPLIES)], A[shared.active])
                 shared.follow_until = time.time() + FOLLOW_UP_SECONDS
                 continue
 
@@ -225,22 +337,22 @@ def worker(shared, ears, brain, voice, hands, brain_kind):
                 if push:
                     shared.notice = "聞き取れませんでした。もう一度どうぞ"
                 continue
-            called = J.strip_wake(heard)
-            if direct:
-                text = heard if called is None else called
-            else:
-                if called is None:
+            k, called = J.who_called(heard)            # 誰が呼ばれたか
+            if k is None:
+                if not direct:
                     continue                          # 名前を呼ばれていないので聞き流す
+                k, text = shared.active, heard        # 今の相手が聞く
+            else:
                 text = called
-                if not text:                          # 「ジャービス」だけ呼ばれた
+                if not text:                          # 名前だけ呼ばれた
+                    shared.active = k
                     J.chime()
                     shared.follow_until = time.time() + FOLLOW_UP_SECONDS
                     continue
-            if not text:
-                continue
+            shared.active = k
 
             n = menu_number(text)
-            if not (handle_pick(n) if n else handle(text)):
+            if not (handle_pick(n) if n else handle(text, k, heard=heard)):
                 break
 
         except J.BrainError as e:
@@ -348,17 +460,23 @@ def mix(a, b, t):
 
 
 class Orb:
-    def __init__(self):
+    def __init__(self, tint=None):
         self.glow = make_glow(512)
+        self.tint = tint                      # その人の色 (なければ状態の色だけ)
         self.color = STATES["starting"][0]
+        self.scale = 1.0                      # 話していない人は少し小さく
         self.spin = 0.0
         self.energy = 0.0
         self.parts = [(random.uniform(0, math.tau), random.uniform(1.15, 1.9),
                        random.uniform(0.15, 0.6) * random.choice((-1, 1)), random.uniform(1, 2.6))
                       for _ in range(70)]
 
-    def draw(self, screen, center, radius, state, level, t, dt):
-        target = STATES[state][0]
+    def target(self, state):
+        c = STATES[state][0]
+        return mix(c, self.tint, 0.62) if self.tint and state not in ("error", "starting") else c
+
+    def draw(self, screen, center, radius, state, level, t, dt, dim=0.0):
+        target = mix(self.target(state), (0, 0, 0), dim * 0.45)
         self.color = mix(self.color, target, min(1.0, dt * 4))
         speed = {"thinking": 3.2, "listening": 1.2, "speaking": 1.6}.get(state, 0.45)
         self.spin += dt * speed
@@ -508,18 +626,21 @@ CYAN = (60, 200, 255)
 # H キーで出す「できること一覧」。(見出し, 言い方の例)
 HELP = [
     ("呼び方", ["「ジャービス、〜」と呼ぶ", "手をパンパン (2回)", "クリックかスペースキー", "「1番」など番号を言う"]),
-    ("時間", ["今何時？ / 今日は何日？", "3分たったら教えて", "7時半に起こして", "タイマーあと何分？ / 止めて"]),
+    ("時間", ["今何時？ / 何曜日だっけ", "3分測って / 1分半タイマー", "7時半に起こして", "タイマーあと何分？ / 止めて"]),
     ("天気とニュース", ["今日の天気は？", "明日傘いる？", "ニュースを3つ教えて", "おはよう (まとめて)"]),
-    ("音楽", ["音楽かけて / 音楽止めて", "次の曲 / 前の曲", "Spotify で〇〇をかけて", "YouTube で〇〇"]),
-    ("アプリと場所", ["YouTube 開いて", "Spotify 起動して", "Safari 閉じて", "ダウンロードフォルダ開いて"]),
-    ("Mac の操作", ["音量30にして / 音量上げて", "スクショ撮って", "画面消して", "ダークモード / バッテリーは？"]),
+    ("音楽", ["音楽かけて / BGM 流して", "曲変えて / 前の曲 / ストップ", "〇〇の曲かけて", "〇〇の動画見せて"]),
+    ("アプリと場所", ["YouTube 開いて", "Safari 立ち上げて", "Spotify 落として", "Zoom / LINE 開いて", "ダウンロード開いて"]),
+    ("Mac の操作", ["音量30 / 音量上げて", "うるさい / 聞こえない", "スクショ撮って / 画面消して", "ダークモード", "充電どれくらい？"]),
     ("メモ", ["牛乳を買うってメモして", "メモ読んで", "メモ消して", "歯医者をリマインダーに追加"]),
-    ("調べる", ["〇〇を検索して", "東京駅への行き方", "〇〇ってなに？", "コピーした文を要約して"]),
-    ("遊び", ["サイコロ振って", "コイン投げて", "じゃんけん", "なぞなぞ出して"]),
-    ("家電", ["ショートカットの〇〇を実行して", "Mac のショートカットで動かす", "(ホームや SwitchBot)", ""]),
+    ("調べる", ["〇〇をググって", "東京駅に行きたい", "近くのコンビニ", "〇〇ってなに？", "コピーした文を要約して"]),
+    ("遊びと家電", ["サイコロ / コイン", "じゃんけん / なぞなぞ", "ショートカットの〇〇を実行", "(家電はホームや SwitchBot)"]),
+    ("二人", ["「アイリス、〜」で交代", "二人で〇〇について話して", "二人とも〇〇 (両方答える)", "球クリック / Tab で交代"]),
     ("会話", ["何でも質問や相談", "英語に翻訳して", "リセット (会話を忘れる)", "おやすみ (終了)"]),
-    ("キー", ["H  この一覧", "1〜8  できること", "スペース  話す", "F 全画面 / ESC 閉じる"]),
+    ("キー", ["H  この一覧", f"1〜{len(MENU)}  できること", "スペース 話す / Tab 相手", "F 全画面 / ESC 閉じる"]),
 ]
+if not TWO:
+    HELP[9] = ("家電", ["ショートカットの〇〇を実行して", "Mac のショートカットで動かす", "(ホームや SwitchBot)", ""])
+    HELP[8] = ("遊び", ["サイコロ振って", "コイン投げて", "じゃんけん", "なぞなぞ出して"])
 
 
 def hexagon(cx, cy, r):
@@ -667,12 +788,24 @@ def panel(layer, rect, title, font, col, glow=0.0, titles=None):
 
 
 BOOT_LINES = ["SYSTEM BOOT", "音声モジュール ........ OK", "頭脳 Claude .......... OK",
-              "天気 / ニュース ....... OK", "ALL SYSTEMS ONLINE"]
+              "天気 / ニュース ....... OK"] + \
+             [f"{a['name']} ........ ONLINE" for a in A[1:]] + ["ALL SYSTEMS ONLINE"]
 
 
-def run_window(shared, fullscreen, brain_label, voice_label):
+def orb_layout(w, h, unit, grow):
+    """球の場所と大きさ。一人なら真ん中に大きく、二人なら左右に並べる"""
+    cy = int(h * 0.37)
+    if not TWO:
+        return [(w // 2, cy)], max(8, int(unit * 0.11 * (0.25 + 0.75 * grow)))
+    d = w * 0.115
+    r = min(unit * 0.075, d * 0.37)
+    return [(int(w / 2 + d * (2 * i / (len(A) - 1) - 1)), cy) for i in range(len(A))], \
+        max(8, int(r * (0.25 + 0.75 * grow)))
+
+
+def run_window(shared, fullscreen, brain_label, voice_labels):
     pygame.init()
-    pygame.display.set_caption(J.NAME)
+    pygame.display.set_caption(" & ".join(a["name"] for a in A))
     flags = pygame.RESIZABLE
     size = (1180, 760)
     screen = pygame.display.set_mode((0, 0) if fullscreen else size,
@@ -681,6 +814,7 @@ def run_window(shared, fullscreen, brain_label, voice_label):
     fonts = {}
     backdrop = None
     menu_rects = []
+    orb_hits = []                    # 球の場所 (クリックで相手を選ぶ)
     hover = None
     ticker_img, ticker_text = None, None
 
@@ -706,7 +840,7 @@ def run_window(shared, fullscreen, brain_label, voice_label):
     mode = choose_blit_mode([font(px) for px in (13, 16, 23, 31)])
     print(f"  (画面: pygame {pygame.version.ver} / SDL {'.'.join(map(str, pygame.get_sdl_version()))} / "
           f"{screen.get_bitsize()} ビット / 透明度 {'あり' if screen.get_masks()[3] else 'なし'} / 重ね方 {mode})")
-    orb = Orb()                      # 重ね方を決めてから光を作る
+    orbs = [Orb(a.get("color") if TWO else None) for a in A]     # 重ね方を決めてから光を作る
 
     t0 = time.time()
     drew_error = False
@@ -733,6 +867,8 @@ def run_window(shared, fullscreen, brain_label, voice_label):
                 elif ev.key in (pygame.K_SPACE, pygame.K_RETURN):
                     shared.help = False
                     shared.push = True
+                elif ev.key == pygame.K_TAB and TWO:
+                    shared.active = (shared.active + 1) % len(A)
                 elif pygame.K_1 <= ev.key <= pygame.K_9 and ev.key - pygame.K_0 <= len(MENU):
                     shared.help = False
                     shared.pick = ev.key - pygame.K_0
@@ -746,6 +882,10 @@ def run_window(shared, fullscreen, brain_label, voice_label):
                 if hit is not None:
                     shared.pick = hit + 1
                 else:
+                    near = [(math.dist(ev.pos, c), k) for k, (c, rr) in enumerate(orb_hits)
+                            if math.dist(ev.pos, c) < rr * 2.3]
+                    if near:
+                        shared.active = min(near)[1]          # クリックした球の人が聞く
                     shared.push = True
             elif ev.type == pygame.VIDEORESIZE and not fullscreen:
                 size = (max(960, ev.w), max(640, ev.h))
@@ -760,35 +900,62 @@ def run_window(shared, fullscreen, brain_label, voice_label):
         t = time.time() - t0
         boot = min(1.0, t / 2.6)                       # 起動の演出 (0 から 1)
         grow = 1 - (1 - boot) ** 3
-        state = "speaking" if shared.speaking else shared.state
+        speaking = shared.speaking
+        state = "speaking" if speaking else shared.state
         if state == "idle" and (shared.push or shared.pick):
             state = "listening"
+        focus = shared.speaker if speaking else shared.active          # 今、主役の人
+        focus = max(0, min(len(A) - 1, focus))
         col = mix(STATES[state][0], CYAN, 0.55)
-        center = (w // 2, int(h * 0.37))
-        radius = max(8, int(unit * 0.11 * (0.25 + 0.75 * grow)))
+        centers, radius = orb_layout(w, h, unit, grow)
+        center = centers[focus]
+        orb_hits = [(c, radius) for c in centers]
         small = max(12, unit // 58)
+
+        def orb_state(k):
+            if k == focus:
+                return state
+            return "starting" if state == "starting" else "idle"
+
+        def orb_col(k):
+            return mix(orbs[k].target(orb_state(k)), CYAN, 0.22 if TWO else 0.55)
 
         canvas.blit(backdrop, (0, 0))
         layer.fill((0, 0, 0, 0))
         draw_hex_pulses(layer, hex_centers, t, CYAN)
         draw_floor(layer, w, h, t, (40, 120, 220))
         if boot > 0.25:
-            draw_hud_ring(layer, center, radius, t, col)
-            draw_spectrum(layer, center, radius, t, col, state, shared.level)
+            for k, c in enumerate(centers):
+                r_k = radius * orbs[k].scale
+                draw_hud_ring(layer, c, r_k, t + k * 1.7, orb_col(k) if k == focus else mix(orb_col(k), (0, 0, 0), 0.4))
+            draw_spectrum(layer, center, radius * orbs[focus].scale, t, orb_col(focus), state, shared.level)
         y = (t * 0.16 % 1.0) * h                                   # 上から下へ走る光の線
         for i in range(10):
             pygame.draw.line(layer, (120, 200, 255, max(0, 26 - i * 3)), (0, y - i * 2), (w, y - i * 2), 1)
         ablit(canvas, layer, (0, 0))
 
         try:
-            orb.draw(canvas, center, radius, state, shared.level, t, dt)
             layer.fill((0, 0, 0, 0))
-            draw_globe(layer, center, radius * 1.18, t, col, orb.energy)
+            for k, c in enumerate(centers):
+                o = orbs[k]
+                o.scale += ((1.0 if k == focus or not TWO else 0.8) - o.scale) * min(1.0, dt * 5)
+                o.draw(canvas, c, radius * o.scale, orb_state(k), shared.level if k == focus else 0.0,
+                       t + k * 2.3, dt, dim=0.0 if k == focus or not TWO else 0.6)
+                draw_globe(layer, c, radius * o.scale * 1.18, t + k * 3.1, orb_col(k), o.energy)
             ablit(canvas, layer, (0, 0))
         except Exception as e:                 # 絵がうまく描けなくても、ジャービスは止めない
             if not drew_error:
                 print(f"  (球の描画でエラー: {e!r})")
                 drew_error = True
+
+        if TWO and boot > 0.6:                          # 球の下に名前
+            for k, c in enumerate(centers):
+                on = k == focus
+                name_col = mix(A[k]["color"], (255, 255, 255), 0.55 if on else 0.15)
+                if not on:
+                    name_col = mix(name_col, (0, 0, 0), 0.35)
+                text(canvas, ("▶ " if on else "") + A[k]["name"], max(15, unit // 40) + (2 if on else 0),
+                     name_col, (c[0], c[1] + int(radius * 2.45)), "midtop")
 
         # ---- 左: 時計、天気、システム (起動のとき左から滑りこむ)
         layer.fill((0, 0, 0, 0))
@@ -827,7 +994,9 @@ def run_window(shared, fullscreen, brain_label, voice_label):
                 text(canvas, part, small + 1, (190, 215, 240), (r2.x + 14, yy))
                 yy += font(small + 1).get_linesize()
         yy = r3.y + 30
-        for k, v in (("頭脳", brain_label), ("声", voice_label)):
+        rows = [("頭脳", brain_label)] + ([(a["name"], v) for a, v in zip(A, voice_labels)] if TWO
+                                           else [("声", voice_labels[0])])
+        for k, v in rows:
             text(canvas, f"{k}  {v}", small, (150, 185, 220), (r3.x + 14, yy))
             yy += font(small).get_linesize() + 2
         text(canvas, "マイク", small, (150, 185, 220), (r3.x + 14, yy + 2))
@@ -853,12 +1022,12 @@ def run_window(shared, fullscreen, brain_label, voice_label):
         tw = w - 2 * (max(pw, mw) + 60)
         fs = font(max(15, unit // 40))
         lh = fs.get_linesize()
-        y = int(center[1] + int(unit * 0.11) * 2.85)
+        y = int(h * 0.37 + unit * 0.11 * 2.85)
         if t < 3.4:
             for k, line in enumerate(BOOT_LINES):
                 shown = int((t - 0.5 * k) * 40)
                 if shown > 0:
-                    text(canvas, line[:shown], max(14, unit // 46), (120, 210, 255) if k < 4 else (180, 255, 220),
+                    text(canvas, line[:shown], max(14, unit // 46), (120, 210, 255) if k < len(BOOT_LINES) - 1 else (180, 255, 220),
                          (w // 2, y + k * (lh - 2)), "midtop")
         else:
             label = STATES[state][1]
@@ -873,8 +1042,11 @@ def run_window(shared, fullscreen, brain_label, voice_label):
                 y += lh // 3
             if shared.reply:
                 room = max(1, (h - 70 - y) // lh)
-                for line in wrap(fs, shared.reply, tw, min(6, room)):
-                    text(canvas, line, max(15, unit // 40), (240, 245, 255), (w // 2, y), "midtop")
+                k = max(0, min(len(A) - 1, shared.reply_who))
+                said = f"{A[k]['name']}: {shared.reply}" if TWO else shared.reply
+                rc = mix(A[k]["color"], (255, 255, 255), 0.72) if TWO else (240, 245, 255)
+                for line in wrap(fs, said, tw, min(6, room)):
+                    text(canvas, line, max(15, unit // 40), rc, (w // 2, y), "midtop")
                     y += lh
             if shared.notice:
                 text(canvas, shared.notice, max(15, unit // 40), (255, 130, 140),
@@ -899,7 +1071,11 @@ def run_window(shared, fullscreen, brain_label, voice_label):
         pygame.draw.rect(canvas, (20, 70, 120), (8, band.y + 3, 54, band.height - 6), border_radius=4)
         text(canvas, "NEWS", small, (220, 240, 255), (35, band.centery), "center")
 
-        hint = f"「{J.NAME}」と呼ぶ / 手をパンパン / クリックかスペースで話す     H できること一覧   F 全画面   ESC 終了"
+        if TWO:
+            hint = ("「" + "」「".join(a["name"] for a in A) + "」と呼ぶ / 球をクリック / パンパン / スペースで話す"
+                    "     Tab 相手   H 一覧   F 全画面   ESC 終了")
+        else:
+            hint = f"「{J.NAME}」と呼ぶ / 手をパンパン / クリックかスペースで話す     H できること一覧   F 全画面   ESC 終了"
         text(canvas, hint, max(12, unit // 60), (90, 120, 160), (w // 2, h - 10), "midbottom")
 
         # ---- H キー: できること一覧
@@ -953,23 +1129,27 @@ def main():
     hands = J.Hands(voice)
 
     problem = None
-    ears = brain = None
+    ears = None
+    brains = []
     try:
         ears = J.Ears()
     except Exception as e:
         problem = f"マイクが使えません ({e})"
-    if args.brain == "api":
-        import anthropic
-        brain = J.Brain(anthropic.Anthropic(), hands)
-        brain_label = "Claude API"
-    else:
-        try:
-            brain = J.CodeBrain(hands)
-        except J.BrainError:
-            problem = "Claude Code が入っていません。README の手順で入れて、claude でログインしてください"
-        brain_label = "Claude (Pro)"
-    voice_label = {"voicevox": "VOICEVOX", "say": "Mac の声", "print": "なし"}[voice.engine]
-    print(f"[{J.NAME}] 頭脳: {brain_label} / 声: {voice_label}")
+    for k, a in enumerate(A):                     # 一人に一つずつ頭脳を用意する
+        partner = "」と「".join(b["name"] for b in A if b is not a) or None
+        system = J.make_system(a["name"], a.get("style", ""), partner, code=args.brain != "api")
+        if args.brain == "api":
+            import anthropic
+            brains.append(J.Brain(anthropic.Anthropic(), hands, system=system))
+        else:
+            try:
+                brains.append(J.CodeBrain(hands, system=system))
+            except J.BrainError:
+                problem = "Claude Code が入っていません。README の手順で入れて、claude でログインしてください"
+                break
+    brain_label = "Claude API" if args.brain == "api" else "Claude (Pro)"
+    voice_labels = [voice.voice_name(a) for a in A]
+    print(f"[{' & '.join(a['name'] for a in A)}] 頭脳: {brain_label} / 声: {' / '.join(voice_labels)}")
 
     J.start_prefetch()
     threading.Thread(target=weather_loop, args=(shared,), daemon=True).start()
@@ -978,14 +1158,15 @@ def main():
         shared.state = "error"
         shared.notice = problem
     else:
-        threading.Thread(target=worker, args=(shared, ears, brain, voice, hands, args.brain), daemon=True).start()
+        threading.Thread(target=worker, args=(shared, ears, brains, voice, hands, args.brain), daemon=True).start()
 
     try:
-        run_window(shared, args.fullscreen, brain_label, voice_label)
+        run_window(shared, args.fullscreen, brain_label, voice_labels)
     except KeyboardInterrupt:
         pass
     shared.quit = True
-    J.brain_stop(brain)                  # 起動したままの Claude Code も止める
+    for b in brains:
+        J.brain_stop(b)                  # 起動したままの Claude Code も止める
     os._exit(0)     # マイクや Claude Code の待ち時間に引っかからず、すぐ閉じる
 
 
