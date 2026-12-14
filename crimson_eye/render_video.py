@@ -150,6 +150,11 @@ class Frame:
         self.term_font = pygame.font.SysFont(names, 22)
         self.title_font = pygame.font.SysFont("dejavusans,helvetica,arial", 20)
         self.cap_font = pygame.font.SysFont("dejavusans,helvetica,arial", 44, bold=True)
+        self.ja = ss.tr("CODE") != "CODE"           # 日本語フォントが見つかったか
+        if self.ja:                                 # 日本語の入る場所は日本語フォントで
+            self.title_font = ss.jp_font(20)
+            self.cap_font = ss.jp_font(46, bold=True)
+            self.term_jp = ss.jp_font(21)
         self.src = {}
 
     def source_for(self, label, fn):
@@ -194,7 +199,7 @@ class Frame:
         h = int(w * art.get_height() / art.get_width())
         pygame.draw.rect(surf, (236, 236, 238), (x, y, w, 36))
         pygame.draw.rect(surf, (200, 40, 50), (x + 10, y + 10, 16, 16), border_radius=3)
-        surf.blit(self.title_font.render("Signal - Space", True, (40, 40, 45)), (x + 36, y + 7))
+        surf.blit(self.title_font.render(ss.tr("Signal - Space"), True, (40, 40, 45)), (x + 36, y + 7))
         bx = x + w - 120
         pygame.draw.line(surf, (60, 60, 60), (bx, y + 18), (bx + 14, y + 18), 2)
         pygame.draw.rect(surf, (60, 60, 60), (bx + 44, y + 11, 14, 14), 2)
@@ -206,18 +211,21 @@ class Frame:
 
     def draw_terminal(self, surf, y, lines):
         tabs = ["PROBLEMS", "OUTPUT", "DEBUG CONSOLE", "TERMINAL", "PORTS"]
+        if self.ja:
+            tabs = ["問題", "出力", "デバッグ コンソール", "ターミナル", "ポート"]
         x = 16
-        for tb in tabs:
-            img = self.title_font.render(tb, True, (230, 230, 230) if tb == "TERMINAL" else (120, 120, 130))
+        for k, tb in enumerate(tabs):
+            img = self.title_font.render(tb, True, (230, 230, 230) if k == 3 else (120, 120, 130))
             surf.blit(img, (x, y))
-            if tb == "TERMINAL":
+            if k == 3:
                 pygame.draw.line(surf, (220, 60, 70), (x, y + 28), (x + img.get_width(), y + 28), 2)
             x += img.get_width() + 28
         yy = y + 44
         for parts in lines:
             xx = 16
             for text, color in parts:
-                img = self.term_font.render(text, True, color)
+                f = self.term_font if text.isascii() else self.term_jp
+                img = f.render(text, True, color)
                 surf.blit(img, (xx, yy))
                 xx += img.get_width()
             yy += 30
@@ -226,6 +234,9 @@ class Frame:
         img = self.cap_font.render(text, True, (255, 255, 255))
         sh = self.cap_font.render(text, True, (0, 0, 0))
         x = (VW - img.get_width()) // 2
+        band = pygame.Surface((img.get_width() + 60, img.get_height() + 24), pygame.SRCALPHA)
+        band.fill((10, 10, 14, 200))
+        surf.blit(band, (x - 30, y - 12))
         for dx, dy in ((-3, 0), (3, 0), (0, -3), (0, 3), (2, 2), (-2, 2), (2, -2), (-2, -2)):
             surf.blit(sh, (x + dx, y + dy))
         surf.blit(img, (x, y))
@@ -243,7 +254,7 @@ def main():
     ap.add_argument("--seconds", type=float, help="長さ。省略すると 72 拍 + 終わりの 1.6 秒")
     ap.add_argument("--fps", type=int, default=30)
     ap.add_argument("--raw", action="store_true", help="アートだけの横長 (1176x888)")
-    ap.add_argument("--caption", default="~ art made with code ~")
+    ap.add_argument("--caption", help="上に出す文字。省略すると「〜 コードで描いたアート 〜」")
     args = ap.parse_args()
 
     beat = 60.0 / args.bpm
@@ -261,6 +272,8 @@ def main():
     rend = ss.Renderer(font, rng)
     mont = ss.Montage(scenes, args.bpm, drop, 0.0, rng)
     fr = Frame(scenes)
+    if args.caption is None:
+        args.caption = "〜 コードで描いたアート 〜" if fr.ja else "~ art made with code ~"
     art = pygame.Surface((ce.W, ce.H))
     canvas = pygame.Surface((VW, VH))
 
@@ -290,7 +303,7 @@ def main():
         [("[ENGINE] ", (235, 80, 80)), (f"Signal - Space HD ASCII Engine v1.0 ({ce.COLS * ce.ROWS:,} glyphs/frame)", (200, 200, 200))],
         [("[AUDIO]  ", (230, 200, 90)), (f"{audio_name} :: {args.bpm:.1f} BPM :: Drop @ {drop:.3f}s [LOCKED]", (200, 200, 200))],
         [("[SHADER] ", (120, 210, 120)), (f"Compiled {len(scenes.catalog)} procedural + glitch art scenes ({ce.COLS}x{ce.ROWS})", (200, 200, 200))],
-        [("[WINDOW] ", (110, 200, 230)), ('Spawning "Signal - Space" @ 60.0 FPS [OK]', (200, 200, 200))],
+        [("[WINDOW] ", (110, 200, 230)), ('Spawning "', (200, 200, 200)), (ss.tr("Signal - Space"), (200, 200, 200)), ('" @ 60.0 FPS [OK]', (200, 200, 200))],
     ]
     for f in range(n_frames):
         t = f * dt
@@ -319,7 +332,7 @@ def main():
         if t >= end:
             col = col * max(0.0, 1.0 - max(0.0, t - end - 1.0) / 0.6)
         chars = ss.hud(L, col, chars, label, c, mont.in_blitz(t) and t < end)
-        pygame.surfarray.blit_array(art, rend.frame(L, col, chars, glitch))
+        pygame.surfarray.blit_array(art, ss.draw_overlay(rend.frame(L, col, chars, glitch)))
 
         if args.raw:
             enc.stdin.write(pygame.image.tostring(art, "RGB"))
@@ -329,7 +342,8 @@ def main():
             fr.caption(canvas, args.caption, 270)
             bottom = fr.draw_window(canvas, art, 20, 630, VW - 40)
             live = [("[LIVE]   ", (110, 200, 230)),
-                    (f"t={t:6.2f}s  |  scene={label:19s}|  symbols={ce.COLS * ce.ROWS}", (200, 200, 200))]
+                    ("t=%6.2fs  |  scene=" % t, (200, 200, 200)), (ss.tr(label), (230, 220, 120)),
+                    (f"  |  symbols={ce.COLS * ce.ROWS}", (200, 200, 200))]
             fr.draw_terminal(canvas, bottom + 40, head + [live])
             enc.stdin.write(pygame.image.tostring(canvas, "RGB"))
         if f % args.fps == 0:

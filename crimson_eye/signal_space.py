@@ -21,6 +21,8 @@ signal_space.py
   M                 音楽 ON / OFF        R  最初からやり直す
   + / -  0          拡大 / 縮小 / 元の大きさ      F / F11  全画面
   ESC               全画面なら解除、そうでなければ CODE/ART を出して終了
+
+シーン名や言葉のカードは日本語で出る (LANG = "en" にすると英語)。
 """
 
 import argparse
@@ -52,6 +54,132 @@ RAMP = " .'`^,:;-~=+*<>!ilrxXoO#%&@"
 CHAR_IDX = {c: i for i, c in enumerate(CHARSET)}
 RAIN_CHARS = np.array([CHAR_IDX[c] for c in "0123456789ABCDEFabcdef<>/=+*#$%&{}[]"])
 NPAL = COLOR_LEVELS ** 3
+
+# ------------------------------------------------------------------
+# 表示の言葉 (日本語)
+# ------------------------------------------------------------------
+LANG = "ja"                   # "en" にすると英語のまま
+JA = {
+    # シーン名
+    "EYE // SPACE": "目 // 宇宙",
+    "EYE // CLARITY": "目 // 透明",
+    "MORPHO // GLITCH": "モルフォ蝶 // 乱れ",
+    "MOL // C8H11NO2": "分子 // C8H11NO2",
+    "AUDIO // FFT+WAVE": "音 // 周波数と波形",
+    "BH // LENSING": "ブラックホール // 重力レンズ",
+    "FLUID // VORTEX": "流体 // 渦",
+    "CAD // TORUS": "立体 // ドーナツ",
+    "CAD // GEARS": "立体 // 歯車",
+    "fMRI // LIVE_SCAN": "脳 // スキャン中",
+    "CV // CURSOR": "視線 // カーソル",
+    "VHS // 109 BPM": "ビデオ // 109 BPM",
+    "CITY // HORIZON": "街 // 地平線",
+    "PATCH // SHIPPED": "回路 // 完成",
+    "CODE // RAIN": "コード // 雨",
+    "COSMIC // NEBULA": "宇宙 // 星雲",
+    "CV // STATIC": "映像 // 砂嵐",
+    "GLITCH // WIPE": "乱れ // ワイプ",
+    "SKULL // CHATTER": "ドクロ // カタカタ",
+    "HEART // BPM": "心臓 // 鼓動",
+    "MOUTH // TEETH": "口 // 歯",
+    "EYES // SWARM": "目 // 群れ",
+    "CORAL // SIGNAL": "珊瑚 // 信号",
+    "REWARD // DOPAMINE": "報酬 // ドーパミン",
+    "REWARD // RED": "報酬 // 赤",
+    "REWARD // HIT": "報酬 // 一撃",
+    "MOL // FORMULA": "分子 // 化学式",
+    "CODE // ART": "コード // アート",
+    "BLITZ // CLOCK": "高速 // 時計",
+    # 言葉のカード
+    "SIGNAL": "シグナル",
+    "DOPAMINE": "ドーパミン",
+    "REWARD": "報酬",
+    "CODE": "コード",
+    "CODE/ART": "コード\nアート",
+    # 画面の中の文字
+    "Signal - Space": "シグナル・スペース",
+    "SIGNAL LOST": "信号なし",
+    "STATUS: SHIPPED": "状態: 完成",
+    ">> BLITZ": ">> 高速",
+}
+
+# 日本語の入ったフォント (Mac / Windows / Linux の順に探す)
+JP_FONT_FILES = [
+    "/System/Library/Fonts/ヒラギノ角ゴシック W6.ttc",
+    "/System/Library/Fonts/ヒラギノ角ゴシック W5.ttc",
+    "/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc",
+    "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+    "/Library/Fonts/Arial Unicode.ttf",
+    "C:/Windows/Fonts/meiryob.ttc",
+    "C:/Windows/Fonts/meiryo.ttc",
+    "C:/Windows/Fonts/YuGothB.ttc",
+    "C:/Windows/Fonts/msgothic.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/fonts-japanese-gothic.ttf",
+    "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf",
+]
+JP_FONT_NAMES = "hiraginosans,hiraginokakugothicpron,yugothic,meiryo,msgothic,notosanscjkjp,ipagothic"
+_jp_fonts = {}
+
+
+def jp_font(size, bold=False):
+    """日本語が書けるフォント。見つからなければ None"""
+    key = (size, bold)
+    if key not in _jp_fonts:
+        found = None
+        cands = [lambda f=f: pygame.font.Font(f, size) for f in JP_FONT_FILES if os.path.exists(f)]
+        cands.append(lambda: pygame.font.SysFont(JP_FONT_NAMES, size))
+        for make in cands:
+            try:
+                f = make()
+            except Exception:
+                continue
+            if all(m is not None for m in f.metrics("目アあ")):
+                found = f
+                break
+        if found is not None and bold:
+            found.set_bold(True)
+        _jp_fonts[key] = found
+    return _jp_fonts[key]
+
+
+def tr(text):
+    """表示用の言葉 (日本語にできないときは英語のまま)"""
+    if LANG != "ja" or jp_font(JP_SIZE) is None:
+        return text
+    return JA.get(text, text)
+
+
+# 英字以外の文字は ASCII のマスに入らないので、絵の上に直接書く
+JP_SIZE = 14
+OVERLAY = []
+
+
+def text_cells(text):
+    if text.isascii():
+        return len(text)
+    return int(math.ceil(jp_font(JP_SIZE).size(text)[0] / CELL_W))
+
+
+def draw_overlay(img):
+    """stamp() で予約した日本語を、できあがった絵 (W, H, 3) に重ねる"""
+    f = jp_font(JP_SIZE)
+    for r, c, text, color in OVERLAY:
+        s = f.render(text, True, (255, 255, 255))
+        a = pygame.surfarray.array_alpha(s).astype(np.float32)[..., None] / 255.0
+        x, y = c * CELL_W, r * CELL_H + (CELL_H - s.get_height()) // 2
+        w, h = min(a.shape[0], W - x), min(a.shape[1], H - y - max(0, -y))
+        y0 = max(0, y)
+        if w <= 0 or h <= 0:
+            continue
+        a = a[:w, y0 - y:y0 - y + h]
+        dst = img[x:x + w, y0:y0 + h].astype(np.float32)
+        img[x:x + w, y0:y0 + h] = (dst * (1.0 - a) + np.asarray(color) * 255.0 * a).astype(np.uint8)
+    OVERLAY.clear()
+    return img
 
 
 # ------------------------------------------------------------------
@@ -96,6 +224,12 @@ def rgb(*c):
 def stamp(chars, col, r, c, text, color):
     """マス (r, c) から文字列を書き込む"""
     if not 0 <= r < ROWS:
+        return
+    if not text.isascii():                       # 日本語: マスを空けて、あとで上に書く
+        c0, c1 = max(0, c), min(COLS, c + text_cells(text))
+        chars[r, c0:c1] = CHAR_IDX[" "]
+        col[r, c0:c1] = 0.0
+        OVERLAY.append((r, c, text, tuple(float(v) for v in color)))
         return
     for i, ch in enumerate(text):
         cc = c + i
@@ -219,9 +353,17 @@ class Scenes:
     def word(self, text):
         """ドット文字の言葉を、マス単位の濃さ (0..1) にする"""
         if text not in self.words:
-            s = self.pixfont.render(text, False, (255, 255, 255), (0, 0, 0))
-            sw, sh = s.get_size()
-            k = min(0.84 * W / sw, 0.42 * H / sh)
+            f = self.pixfont if text.isascii() else jp_font(40, bold=True)
+            lines = [f.render(t, False, (255, 255, 255), (0, 0, 0)) for t in text.split("\n")]
+            sw = max(im.get_width() for im in lines)
+            sh = sum(im.get_height() for im in lines)
+            s = pygame.Surface((sw, sh))
+            s.fill((0, 0, 0))
+            yy = 0
+            for im in lines:                                  # "\n" で 2 段にできる
+                s.blit(im, ((sw - im.get_width()) // 2, yy))
+                yy += im.get_height()
+            k = min(0.84 * W / sw, (0.42 if len(lines) == 1 else 0.8) * H / sh)
             s = pygame.transform.scale(s, (max(1, int(sw * k)), max(1, int(sh * k))))
             cv = pygame.Surface((W, H))
             cv.fill((0, 0, 0))
@@ -249,7 +391,7 @@ class Scenes:
 
     # ---------------- 言葉のカード ----------------
     def sc_word(self, c, text, style):
-        m = self.word(text) > 0.35
+        m = self.word(tr(text)) > 0.35
         r = self.rows
         if style == "signal":                       # オレンジの横縞に暗い文字
             L = np.where(r % 2 == 0, 0.8, 0.58) * np.ones((ROWS, COLS))
@@ -564,7 +706,8 @@ class Scenes:
         L = np.clip(ch.max(-1) * 1.05, 0, 1)
         col = np.clip(ch * rgb(1.0, 0.95, 1.0) + rgb(0.15, 0.0, 0.25) * L[..., None], 0, 1)
         chars = np.full((ROWS, COLS), -1)
-        stamp(chars, col, ROWS // 2 - 1, COLS // 2 - 5, "SIGNAL LOST", rgb(0.9, 0.9, 0.9))
+        lost = tr("SIGNAL LOST")
+        stamp(chars, col, ROWS // 2 - 1, COLS // 2 - text_cells(lost) // 2, lost, rgb(0.9, 0.9, 0.9))
         stamp(chars, col, ROWS // 2 + 1, COLS // 2 - 3, "109 BPM", rgb(1.0, 0.2, 0.25))
         stamp(chars, col, ROWS - 3, 2, "PLAY  >  SP  0:%05.2f" % (c.t % 60), rgb(0.85, 0.85, 0.85))
         return L, col, chars
@@ -646,7 +789,7 @@ class Scenes:
             nbar = int(v * 14)
             L[11 + k * 3, panel_c:panel_c + nbar] = 0.7
             col[11 + k * 3, panel_c:panel_c + nbar] = rgb(0.3, 1.0, 0.9)
-        stamp(chars, col, ROWS - 3, panel_c, "STATUS: SHIPPED", rgb(1.0, 0.25, 0.3))
+        stamp(chars, col, ROWS - 3, panel_c, tr("STATUS: SHIPPED"), rgb(1.0, 0.25, 0.3))
         return L, col, chars
 
     # ---------------- コードの雨 ----------------
@@ -813,13 +956,13 @@ def hud(L, col, chars, label, c, blitz):
     if chars is None:
         chars = np.full((ROWS, COLS), -1)
     dim = rgb(0.75, 0.8, 0.85)
-    stamp(chars, col, 1, 2, f"[{label}]", dim)
+    stamp(chars, col, 1, 2, f"[{tr(label)}]", dim)
     right = f"t={c.t:7.2f}s  {c.bpm:5.1f} BPM"
     stamp(chars, col, 1, COLS - len(right) - 2, right, dim)
     rec = "* REC" if int(c.t * 2) % 2 == 0 else "  REC"
     stamp(chars, col, ROWS - 2, 2, rec, rgb(1.0, 0.2, 0.25))
     if blitz:
-        stamp(chars, col, ROWS - 2, 10, ">> BLITZ", rgb(1.0, 0.85, 0.2))
+        stamp(chars, col, ROWS - 2, 10, tr(">> BLITZ"), rgb(1.0, 0.85, 0.2))
     sym = f"symbols={COLS * ROWS}"
     stamp(chars, col, ROWS - 2, COLS - len(sym) - 2, sym, dim)
     return chars
@@ -842,7 +985,7 @@ def main():
     os.system("")
     pygame.init()
     disp = Display()
-    pygame.display.set_caption("Signal - Space")
+    pygame.display.set_caption(tr("Signal - Space"))
     rng = np.random.default_rng(11)
     font = load_font()
     scenes = Scenes(font, rng)
@@ -967,13 +1110,13 @@ def main():
             col = col * fade
         if show_hud:
             chars = hud(L, col, chars, label, c, mont.in_blitz(now))
-        disp.present(rend.frame(L, col, chars, glitch))
+        disp.present(draw_overlay(rend.frame(L, col, chars, glitch)))
 
         status_t += dt
         if status_t > 0.1 or label != last_label:
             status_t = 0.0
             last_label = label
-            sys.stdout.write(f"\r{CYN}[LIVE]{RST}   t={now:6.2f}s  |  scene={label:20s}|  "
+            sys.stdout.write(f"\r{CYN}[LIVE]{RST}   t={now:6.2f}s  |  scene={tr(label)}  |  "
                              f"{mont.bpm:5.1f} BPM  |  symbols={COLS * ROWS}  |  {clock.get_fps():4.1f} FPS\033[K")
             sys.stdout.flush()
 
