@@ -32,7 +32,7 @@ _bag = []
 
 
 def handle(text, ctx):
-    if not re.search(r"雑学|豆知識|トリビア|へえ(って|と)なる|面白い(こと|事|話)(を)?教えて", text):
+    if not re.search(r"雑学|豆知識|トリビア|へえ[、,]?(って|と)なる|面白い(こと|事|話)(を)?教えて", text):
         return None
     if not _bag:
         _bag.extend(random.sample(FACTS, len(FACTS)))

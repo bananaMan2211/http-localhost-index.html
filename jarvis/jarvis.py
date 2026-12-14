@@ -867,6 +867,29 @@ class PluginContext:
         self.is_mac = IS_MAC
         self.home_city = HOME_CITY
         self.lat, self.lon = HOME_LAT, HOME_LON
+        self.jma_area = JMA_AREA
+        self.weather_words = WEATHER_WORDS
+
+    @staticmethod
+    def _data_file(name):
+        folder = os.path.join(WORK_DIR, "plugin_data")
+        os.makedirs(folder, exist_ok=True)
+        return os.path.join(folder, name + ".json")
+
+    def load(self, name, default=None):
+        """拡張機能が覚えておいたものを読む (~/.jarvis/plugin_data/名前.json)"""
+        try:
+            with open(self._data_file(name), encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return default
+
+    def save(self, name, data):
+        """拡張機能が覚えておくものを書く。ジャービスを更新しても消えない"""
+        path = self._data_file(name)
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(path + ".tmp", path)
 
     def copy(self, text):
         """クリップボードに入れる (Mac)。できたら True"""

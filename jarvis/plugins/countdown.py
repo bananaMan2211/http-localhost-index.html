@@ -6,7 +6,7 @@ import re
 NAME = "あと何日"
 HELP = ["クリスマスまであと何日？", "お正月まであと何日？", "8月10日まであと何日？", "今年あと何日？"]
 
-BIRTHDAY = None          # 誕生日を (月, 日) で書くと「誕生日まで」に答える。例: BIRTHDAY = (5, 21)
+BIRTHDAY = None          # 誕生日。ふつうは「8月3日は私の誕生日って覚えて」と言えば、記念日の拡張機能が覚える
 
 EVENTS = {
     "クリスマスイブ": (12, 24), "クリスマス": (12, 25), "大晦日": (12, 31), "おおみそか": (12, 31),
@@ -33,8 +33,8 @@ def handle(text, ctx):
         return None
     what = m.group(1).replace("の", "") if m.group(1) not in EVENTS else m.group(1)
     if re.search(r"誕生日", what):
-        if not BIRTHDAY:
-            return "誕生日がまだ登録されていません。plugins フォルダの countdown.py の BIRTHDAY に書いてください。"
+        if not BIRTHDAY or not re.fullmatch(r"(私|わたし|僕|ぼく|俺|おれ|自分)?誕生日", what):
+            return None                  # 記念日の拡張機能が答える (「8月3日は私の誕生日って覚えて」)
         target, name = BIRTHDAY, "誕生日"
     else:
         dm = re.search(r"(\d{1,2})月(\d{1,2})日", m.group(1))

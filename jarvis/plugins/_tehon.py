@@ -16,6 +16,10 @@ ctx でできること:
   ctx.fetch_json("https://...")     Web の API から JSON を取ってくる
   ctx.shell("コマンド", "引数")      Mac のコマンドを動かして、出力を受け取る
   ctx.home_city                     天気の場所 (jarvis.py の HOME_CITY)
+  ctx.lat, ctx.lon                  その場所の緯度と経度
+  ctx.copy("文字")                  文字をコピーする (あとで command + V で貼れる)
+  ctx.save("名前", データ)          リストや数字を保存する (閉じても、最新にしても消えない)
+  ctx.load("名前", 最初の値)        保存したものを読み出す。まだなければ「最初の値」
 
 FIRST = True にすると、ジャービスの元からある機能より先に、この機能が調べられます。
 """

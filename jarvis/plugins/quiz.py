@@ -5,7 +5,7 @@ import re
 import time
 
 NAME = "クイズ"
-HELP = ["クイズ出して", "計算問題出して", "わからない (答えを聞く)"]
+HELP = ["クイズ出して", "英単語クイズ / 県庁所在地クイズ", "計算問題出して", "わからない (答えを聞く)"]
 FIRST = False            # 答えを待っているあいだだけ True になる
 
 QUIZ = [
@@ -30,6 +30,16 @@ QUIZ = [
     ("虹は、ふつう何色といわれる？", ["7", "七", "なな"]),
     ("水は1気圧のとき、何度で沸騰する？", ["100", "百"]),
 ]
+EIGO = [("りんご", ["アップル", "apple"]), ("犬", ["ドッグ", "dog"]), ("猫", ["キャット", "cat"]),
+        ("本", ["ブック", "book"]), ("水", ["ウォーター", "ウオーター", "water"]), ("鳥", ["バード", "bird"]),
+        ("月 (夜空の)", ["ムーン", "moon"]), ("星", ["スター", "star"]), ("花", ["フラワー", "flower"]),
+        ("友達", ["フレンド", "friend"]), ("家", ["ハウス", "ホーム", "house", "home"]), ("時計", ["クロック", "ウォッチ", "clock", "watch"]),
+        ("海", ["シー", "オーシャン", "sea", "ocean"]), ("山", ["マウンテン", "mountain"]), ("雨", ["レイン", "rain"]),
+        ("木", ["ツリー", "tree"]), ("夢", ["ドリーム", "dream"]), ("馬", ["ホース", "horse"])]
+KENCHO = [("北海道", "札幌"), ("岩手県", "盛岡"), ("宮城県", "仙台"), ("茨城県", "水戸"), ("栃木県", "宇都宮"),
+          ("群馬県", "前橋"), ("埼玉県", "さいたま"), ("神奈川県", "横浜"), ("石川県", "金沢"), ("山梨県", "甲府"),
+          ("愛知県", "名古屋"), ("三重県", "津"), ("滋賀県", "大津"), ("兵庫県", "神戸"), ("島根県", "松江"),
+          ("香川県", "高松"), ("愛媛県", "松山"), ("沖縄県", "那覇")]
 _q = {"answers": None, "say": "", "until": 0, "tries": 0}
 _bag = []
 
@@ -49,11 +59,18 @@ def done(msg):
 
 
 def handle(text, ctx):
-    if re.search(r"クイズ(を)?(出して|して|やろう|やりたい|しよう)|問題(を)?出して|クイズ$", text) and "計算" not in text:
+    if re.search(r"クイズ(を)?(出して|して|やろう|やりたい|しよう)|問題(を)?出して|クイズ$", text) and \
+            not re.search(r"計算|英単語|英語|県庁|都道府県", text):
         if not _bag:
             _bag.extend(random.sample(QUIZ, len(QUIZ)))
         q, answers = _bag.pop()
         return ask(answers, answers[0], "問題です。" + q)
+    if re.search(r"英単語|英語(の)?クイズ", text):
+        jp, answers = random.choice(EIGO)
+        return ask(answers + [a.lower() for a in answers], answers[0], f"問題です。{jp}は英語で何という？")
+    if re.search(r"県庁所在地|都道府県クイズ", text):
+        pref, city = random.choice(KENCHO)
+        return ask([city, city + "市"], city + "市", f"問題です。{pref}の県庁所在地は？")
     if re.search(r"計算問題|暗算", text):
         a, b = random.randint(12, 99), random.randint(3, 19)
         op = random.choice(["たす", "ひく", "かける"])
@@ -70,7 +87,8 @@ def handle(text, ctx):
         return None
     if re.search(r"わからない|分からない|わかんない|降参|こうさん|ギブアップ|答え(は|を教えて)|パス", text):
         return done(f"答えは、{_q['say']}でした。")
-    if any(a in text for a in _q["answers"]) or any(a in text.replace(",", "") for a in _q["answers"]):
+    low = text.lower().replace(",", "").replace(" ", "")
+    if any(a.lower() in low for a in _q["answers"]):
         return done(random.choice(["正解です！", "大正解！すごいです。", "正解！さすがです。"]))
     _q["tries"] += 1
     if _q["tries"] >= 2:
