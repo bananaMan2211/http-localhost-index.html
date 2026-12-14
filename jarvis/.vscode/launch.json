@@ -1,0 +1,20 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ジャービスを起動 (Enter を押して話す)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/jarvis.py",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "ジャービスを起動 (「ジャービス」と呼ぶと動く)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/jarvis.py",
+      "args": ["--wake"],
+      "console": "integratedTerminal"
+    }
+  ]
+}
