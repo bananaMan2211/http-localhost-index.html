@@ -10,11 +10,12 @@ jarvis_app.py
   - 「ジャービス、明日の天気は？」のように、名前を呼んでから話す
   - 手を「パンパン」と2回たたくと「はい、お呼びですか？」と返事して、そのまま聞いてくれる
   - 右の「できること」は、番号を言う (「1番」) か、数字キーかクリックで選べる
+  - H キーか「何ができる？」で、できること一覧が出る
   - 名前を呼ばなくても、ウィンドウをクリックするかスペースキーを押せば、そのまま聞いてくれる
   - ジャービスが答えたあと 8 秒間は、名前を呼ばずに続けて話せる
   - 「終了」「おやすみ」と言うとウィンドウが閉じる
 
-キー: 1〜5 = できること / スペース = 話す / F = 全画面の切り替え / ESC = 終了
+キー: 1〜8 = できること / H = できること一覧 / スペース = 話す / F = 全画面の切り替え / ESC = 終了
 同じフォルダに jarvis.py が必要 (頭脳、耳、声、Mac の操作はそちらを使う)。
 """
 
@@ -49,6 +50,9 @@ MENU = [
     ("ニュース", "今日の主なニュースを3つ", "今日のニュースを3つ教えて"),
     ("3分タイマー", "カップ麺に", "3分たったら教えて"),
     ("YouTube", "YouTube を開く", "YouTube開いて"),
+    ("音楽", "Spotify かミュージックを再生", "音楽かけて"),
+    ("スクショ", "画面を撮ってデスクトップへ", "スクショ撮って"),
+    ("メモを読む", "メモしたことを読み上げ", "メモ読んで"),
 ]
 
 # 状態ごとの色 (R, G, B) と、画面に出す言葉
@@ -78,6 +82,8 @@ class Shared:
         self.quit = False
         self.follow_until = 0.0
         self.weather = ""         # 左の天気の欄
+        self.ticker = ""          # 下に流れるニュース
+        self.help = False         # できること一覧を出しているか
 
     def set_level(self, v):
         self.level = max(v, self.level * 0.6)
@@ -106,14 +112,17 @@ class ScreenVoice(J.Voice):
         self.say_async(text)
 
 
-_NUM = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5,
-        "いち": 1, "に": 2, "さん": 3, "よん": 4, "し": 4, "ご": 5}
+_NUM = {"1": 1, "2": 2, "3": 3, "4": 4, "5": 5, "6": 6, "7": 7, "8": 8, "9": 9,
+        "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9,
+        "いち": 1, "に": 2, "さん": 3, "よん": 4, "し": 4, "ご": 5, "ろく": 6, "なな": 7, "しち": 7,
+        "はち": 8, "きゅう": 9}
 
 
 def menu_number(text):
     """「1番」「いちばん」「3番をお願い」なら番号を返す"""
     t = J._normalize(text).replace(" ", "")
-    m = re.fullmatch(r"(\d|[一二三四五]|いち|に|さん|よん|し|ご)(番目?|ばんめ?)?(を|で)?(お願い(します)?|して|ください|にして)?", t)
+    m = re.fullmatch(r"(\d|[一二三四五六七八九]|いち|に|さん|よん|し|ご|ろく|なな|しち|はち|きゅう)"
+                     r"(番目?|ばんめ?)?(を|で)?(お願い(します)?|して|ください|にして)?", t)
     if not m or (m.group(1) in ("に", "し", "ご") and not m.group(2)):
         return None
     n = _NUM.get(m.group(1))
@@ -149,9 +158,10 @@ def worker(shared, ears, brain, voice, hands, brain_kind):
         shared.you = shown or text
         shared.reply = ""
         print(f"\033[33mあなた:\033[0m {shared.you}")
-        if any(w in text for w in J.QUIT_WORDS):
+        if J.is_quit(text):
             voice.say("おやすみなさい。")
             return False
+        shared.help = J.is_help(text)                       # 「何ができる？」なら一覧を出す
         if any(w == text.strip("。 ") or text.startswith(w) for w in J.RESET_WORDS):
             brain.reset()
             voice.say("会話を忘れました。")
@@ -265,6 +275,9 @@ def weather_loop(shared):
     while not shared.quit:
         try:
             now = J.weather_now()
+            titles = J.news(12)
+            if titles:
+                shared.ticker = "      ／      ".join(titles)
             today = J.weather_day(0) or ""
             today = re.sub(rf"^今日の{J.HOME_CITY}は", "", today).rstrip("。")
             shared.weather = f"{J.HOME_CITY}  {now}\n{today}" if now else (f"{J.HOME_CITY}  {today}" if today else "")
@@ -492,25 +505,68 @@ def choose_blit_mode(fonts):
 
 CYAN = (60, 200, 255)
 
+# H キーで出す「できること一覧」。(見出し, 言い方の例)
+HELP = [
+    ("呼び方", ["「ジャービス、〜」と呼ぶ", "手をパンパン (2回)", "クリックかスペースキー", "「1番」など番号を言う"]),
+    ("時間", ["今何時？ / 今日は何日？", "3分たったら教えて", "7時半に起こして", "タイマーあと何分？ / 止めて"]),
+    ("天気とニュース", ["今日の天気は？", "明日傘いる？", "ニュースを3つ教えて", "おはよう (まとめて)"]),
+    ("音楽", ["音楽かけて / 音楽止めて", "次の曲 / 前の曲", "Spotify で〇〇をかけて", "YouTube で〇〇"]),
+    ("アプリと場所", ["YouTube 開いて", "Spotify 起動して", "Safari 閉じて", "ダウンロードフォルダ開いて"]),
+    ("Mac の操作", ["音量30にして / 音量上げて", "スクショ撮って", "画面消して", "ダークモード / バッテリーは？"]),
+    ("メモ", ["牛乳を買うってメモして", "メモ読んで", "メモ消して", "歯医者をリマインダーに追加"]),
+    ("調べる", ["〇〇を検索して", "東京駅への行き方", "〇〇ってなに？", "コピーした文を要約して"]),
+    ("遊び", ["サイコロ振って", "コイン投げて", "じゃんけん", "なぞなぞ出して"]),
+    ("家電", ["ショートカットの〇〇を実行して", "Mac のショートカットで動かす", "(ホームや SwitchBot)", ""]),
+    ("会話", ["何でも質問や相談", "英語に翻訳して", "リセット (会話を忘れる)", "おやすみ (終了)"]),
+    ("キー", ["H  この一覧", "1〜8  できること", "スペース  話す", "F 全画面 / ESC 閉じる"]),
+]
+
+
+def hexagon(cx, cy, r):
+    return [(cx + r * math.cos(math.pi / 3 * k + math.pi / 6), cy + r * math.sin(math.pi / 3 * k + math.pi / 6))
+            for k in range(6)]
+
 
 def make_backdrop(size):
-    """動かない背景: 暗い青のグラデーション、点の格子、四隅の枠"""
+    """動かない背景: 暗い青のグラデーション、六角形の格子、四隅の枠"""
     w, h = size
     bg = pygame.Surface(size, 0, 24)
     for y in range(0, h, 4):
         f = y / h
         c = mix((3, 6, 16), (8, 18, 40), 1 - abs(f - 0.42) * 2.2)
         pygame.draw.rect(bg, c, (0, y, w, 4))
-    dots = pygame.Surface(size, pygame.SRCALPHA)
-    for y in range(18, h, 30):
-        for x in range(18, w, 30):
-            pygame.draw.circle(dots, (70, 130, 200, 34), (x, y), 1)
-    ablit(bg, dots, (0, 0))
+    hexes = pygame.Surface(size, pygame.SRCALPHA)
+    r = 26
+    dx, dy = r * math.sqrt(3), r * 1.5
+    centers = []
+    row, y = 0, 0.0
+    while y < h * 0.66:
+        x = dx / 2 if row % 2 else 0.0
+        while x < w + dx:
+            pygame.draw.polygon(hexes, (60, 120, 200, 20), hexagon(x, y, r - 1), 1)
+            centers.append((x, y))
+            x += dx
+        y += dy
+        row += 1
+    ablit(bg, hexes, (0, 0))
     L, m = 34, 12
-    for cx, cy, dx, dy in ((m, m, 1, 1), (w - m, m, -1, 1), (m, h - m, 1, -1), (w - m, h - m, -1, -1)):
-        pygame.draw.line(bg, (50, 120, 180), (cx, cy), (cx + L * dx, cy), 2)
-        pygame.draw.line(bg, (50, 120, 180), (cx, cy), (cx, cy + L * dy), 2)
-    return bg
+    for cx, cy, sx, sy in ((m, m, 1, 1), (w - m, m, -1, 1), (m, h - m, 1, -1), (w - m, h - m, -1, -1)):
+        pygame.draw.line(bg, (50, 120, 180), (cx, cy), (cx + L * sx, cy), 2)
+        pygame.draw.line(bg, (50, 120, 180), (cx, cy), (cx, cy + L * sy), 2)
+    return bg, centers
+
+
+def draw_hex_pulses(layer, centers, t, col):
+    """ところどころの六角形が、ふわっと光る"""
+    if not centers:
+        return
+    for k in range(8):
+        phase = t * 0.35 + k / 8
+        cycle = int(phase)
+        cx, cy = centers[(cycle * 7919 + k * 104729) % len(centers)]
+        a = int(110 * math.sin((phase - cycle) * math.pi))
+        pygame.draw.polygon(layer, (*col, a // 4), hexagon(cx, cy, 24))
+        pygame.draw.polygon(layer, (*col, a), hexagon(cx, cy, 24), 1)
 
 
 def draw_floor(layer, w, h, t, col):
@@ -529,6 +585,56 @@ def draw_floor(layer, w, h, t, col):
         pygame.draw.line(layer, (*col, max(0, 60 - i * 4)), (0, horizon - i), (w, horizon - i), 1)
 
 
+def draw_globe(layer, center, r, t, col, energy):
+    """球のまわりを回る、立体の網"""
+    cx, cy = center
+    yaw, tilt = t * 0.45, 0.42
+    ct, st = math.cos(tilt), math.sin(tilt)
+
+    def proj(lat, lon):
+        x = math.cos(lat) * math.cos(lon + yaw)
+        z = math.cos(lat) * math.sin(lon + yaw)
+        y = math.sin(lat)
+        y2, z2 = y * ct - z * st, y * st + z * ct
+        return (cx + x * r, cy - y2 * r), z2
+
+    curves = []
+    for i in range(8):
+        lon = i * math.pi / 8
+        curves.append([proj(-math.pi / 2 + math.pi * k / 24, lon) for k in range(25)])
+        curves.append([proj(-math.pi / 2 + math.pi * k / 24, lon + math.pi) for k in range(25)])
+    for lat in (-60, -30, 0, 30, 60):
+        curves.append([proj(math.radians(lat), math.tau * k / 36) for k in range(37)])
+    light = mix(col, (255, 255, 255), 0.35)
+    for pts in curves:
+        for (p1, z1), (p2, z2) in zip(pts, pts[1:]):
+            depth = (z1 + z2) / 2
+            a = int((25 + 95 * (depth + 1) / 2) * (0.6 + energy * 0.7))
+            pygame.draw.line(layer, (*light, max(0, min(255, a))), p1, p2, 1)
+
+
+def draw_spectrum(layer, center, r, t, col, state, level):
+    """声に合わせて伸び縮みする光の棒"""
+    cx, cy = center
+    n = 72
+    r0 = r * 2.32
+    for i in range(n):
+        a = i / n * math.tau - math.pi / 2
+        v = 0.5 + 0.5 * math.sin(i * 0.9 + t * 7) * math.sin(i * 0.37 - t * 3.1)
+        if state == "speaking":
+            amp = 0.35 + 0.65 * v
+        elif state == "listening":
+            amp = 0.06 + level * 1.8 * v
+        elif state == "thinking":
+            amp = 0.2 + 0.18 * math.sin(t * 6 + i * 0.5)
+        else:
+            amp = 0.05 + 0.04 * v
+        length = r * 0.36 * max(0.04, min(1.2, amp))
+        c, s_ = math.cos(a), math.sin(a)
+        pygame.draw.line(layer, (*mix(col, (255, 255, 255), 0.2), 150),
+                         (cx + c * r0, cy + s_ * r0), (cx + c * (r0 + length), cy + s_ * (r0 + length)), 3)
+
+
 def draw_hud_ring(layer, center, radius, t, col):
     """球のまわりの目盛り"""
     cx, cy = center
@@ -540,7 +646,7 @@ def draw_hud_ring(layer, center, radius, t, col):
         pygame.draw.line(layer, (*col, 150 if long else 70),
                          (cx + math.cos(a) * r0, cy + math.sin(a) * r0),
                          (cx + math.cos(a) * r1, cy + math.sin(a) * r1), 2 if long else 1)
-    r2 = radius * 2.25
+    r2 = radius * 2.22
     rect = pygame.Rect(0, 0, r2 * 2, r2 * 2)
     rect.center = center
     for i in range(3):
@@ -554,8 +660,14 @@ def panel(layer, rect, title, font, col, glow=0.0, titles=None):
     pygame.draw.rect(layer, (10, 24, 48, 170), rect, border_radius=8)
     pygame.draw.rect(layer, (*mix(col, (255, 255, 255), glow * 0.5), int(90 + 140 * glow)), rect, 1, border_radius=8)
     pygame.draw.line(layer, (*col, 200), (rect.x + 10, rect.y), (rect.x + 46, rect.y), 3)
+    pygame.draw.line(layer, (*col, 140), (rect.right - 4, rect.bottom - 16), (rect.right - 4, rect.bottom - 4), 2)
+    pygame.draw.line(layer, (*col, 140), (rect.right - 16, rect.bottom - 4), (rect.right - 4, rect.bottom - 4), 2)
     if title and titles is not None:
         titles.append((font.render(title, True, mix(col, (255, 255, 255), 0.3)), (rect.x + 12, rect.y + 8)))
+
+
+BOOT_LINES = ["SYSTEM BOOT", "音声モジュール ........ OK", "頭脳 Claude .......... OK",
+              "天気 / ニュース ....... OK", "ALL SYSTEMS ONLINE"]
 
 
 def run_window(shared, fullscreen, brain_label, voice_label):
@@ -570,8 +682,10 @@ def run_window(shared, fullscreen, brain_label, voice_label):
     backdrop = None
     menu_rects = []
     hover = None
+    ticker_img, ticker_text = None, None
 
     def font(px):
+        px = int(px)
         if px not in fonts:
             fonts[px] = find_font(px)
         return fonts[px]
@@ -590,9 +704,9 @@ def run_window(shared, fullscreen, brain_label, voice_label):
         titles.clear()
 
     mode = choose_blit_mode([font(px) for px in (13, 16, 23, 31)])
-    orb = Orb()                      # 重ね方を決めてから光を作る
     print(f"  (画面: pygame {pygame.version.ver} / SDL {'.'.join(map(str, pygame.get_sdl_version()))} / "
           f"{screen.get_bitsize()} ビット / 透明度 {'あり' if screen.get_masks()[3] else 'なし'} / 重ね方 {mode})")
+    orb = Orb()                      # 重ね方を決めてから光を作る
 
     t0 = time.time()
     drew_error = False
@@ -603,22 +717,31 @@ def run_window(shared, fullscreen, brain_label, voice_label):
                 shared.quit = True
             elif ev.type == pygame.KEYDOWN:
                 if ev.key == pygame.K_ESCAPE:
-                    if fullscreen:
+                    if shared.help:
+                        shared.help = False
+                    elif fullscreen:
                         fullscreen = False
                         screen = pygame.display.set_mode(size, flags)
                     else:
                         shared.quit = True
+                elif ev.key == pygame.K_h:
+                    shared.help = not shared.help
                 elif ev.key == pygame.K_f:
                     fullscreen = not fullscreen
                     screen = pygame.display.set_mode((0, 0) if fullscreen else size,
                                                      pygame.FULLSCREEN if fullscreen else flags)
                 elif ev.key in (pygame.K_SPACE, pygame.K_RETURN):
+                    shared.help = False
                     shared.push = True
                 elif pygame.K_1 <= ev.key <= pygame.K_9 and ev.key - pygame.K_0 <= len(MENU):
+                    shared.help = False
                     shared.pick = ev.key - pygame.K_0
             elif ev.type == pygame.MOUSEMOTION:
                 hover = next((i for i, r in enumerate(menu_rects) if r.collidepoint(ev.pos)), None)
             elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
+                if shared.help:
+                    shared.help = False
+                    continue
                 hit = next((i for i, r in enumerate(menu_rects) if r.collidepoint(ev.pos)), None)
                 if hit is not None:
                     shared.pick = hit + 1
@@ -630,58 +753,74 @@ def run_window(shared, fullscreen, brain_label, voice_label):
 
         w, h = screen.get_size()
         if backdrop is None or backdrop.get_size() != (w, h):
-            backdrop = make_backdrop((w, h))
+            backdrop, hex_centers = make_backdrop((w, h))
             canvas = pygame.Surface((w, h), 0, 24)      # ここに全部描いてから、最後に画面へ写す
             layer = pygame.Surface((w, h), pygame.SRCALPHA)
         unit = min(w, h)
         t = time.time() - t0
+        boot = min(1.0, t / 2.6)                       # 起動の演出 (0 から 1)
+        grow = 1 - (1 - boot) ** 3
         state = "speaking" if shared.speaking else shared.state
         if state == "idle" and (shared.push or shared.pick):
             state = "listening"
         col = mix(STATES[state][0], CYAN, 0.55)
-        center = (w // 2, int(h * 0.38))
-        radius = int(unit * 0.12)
+        center = (w // 2, int(h * 0.37))
+        radius = max(8, int(unit * 0.11 * (0.25 + 0.75 * grow)))
+        small = max(12, unit // 58)
 
         canvas.blit(backdrop, (0, 0))
         layer.fill((0, 0, 0, 0))
+        draw_hex_pulses(layer, hex_centers, t, CYAN)
         draw_floor(layer, w, h, t, (40, 120, 220))
-        draw_hud_ring(layer, center, radius, t, col)
+        if boot > 0.25:
+            draw_hud_ring(layer, center, radius, t, col)
+            draw_spectrum(layer, center, radius, t, col, state, shared.level)
         y = (t * 0.16 % 1.0) * h                                   # 上から下へ走る光の線
         for i in range(10):
             pygame.draw.line(layer, (120, 200, 255, max(0, 26 - i * 3)), (0, y - i * 2), (w, y - i * 2), 1)
         ablit(canvas, layer, (0, 0))
-        flush_titles()
 
         try:
             orb.draw(canvas, center, radius, state, shared.level, t, dt)
+            layer.fill((0, 0, 0, 0))
+            draw_globe(layer, center, radius * 1.18, t, col, orb.energy)
+            ablit(canvas, layer, (0, 0))
         except Exception as e:                 # 絵がうまく描けなくても、ジャービスは止めない
             if not drew_error:
                 print(f"  (球の描画でエラー: {e!r})")
                 drew_error = True
 
-        # ---- 左: 時計、天気、システム
+        # ---- 左: 時計、天気、システム (起動のとき左から滑りこむ)
         layer.fill((0, 0, 0, 0))
         pw = int(w * 0.22)
-        x0, y0 = 26, 26
-        small = max(12, unit // 58)
+        x0, y0 = 26 - int((1 - grow) * (pw + 40)), 26
         now = datetime.datetime.now()
         r = pygame.Rect(x0, y0, pw, int(h * 0.19))
         panel(layer, r, "TIME", font(small), CYAN, titles=titles)
-        ablit(canvas, layer, (0, 0))
-        flush_titles()
-        layer.fill((0, 0, 0, 0))
-        big = text(canvas, now.strftime("%H:%M"), max(30, unit // 13), (225, 240, 255), (r.x + 14, r.y + 26))
-        text(canvas, now.strftime(":%S"), max(16, unit // 30), (110, 170, 220), (big.right + 4, big.y + 6))
-        text(canvas, f"{now.year}年{now.month}月{now.day}日 {'月火水木金土日'[now.weekday()]}曜日",
-             small + 1, (140, 180, 220), (r.x + 14, big.bottom + 8))
-
         r2 = pygame.Rect(x0, r.bottom + 14, pw, int(h * 0.17))
         panel(layer, r2, "WEATHER", font(small), CYAN, titles=titles)
         r3 = pygame.Rect(x0, r2.bottom + 14, pw, int(h * 0.16))
         panel(layer, r3, "SYSTEM", font(small), CYAN, titles=titles)
+
+        # ---- 右: できること (起動のとき右から滑りこむ)
+        mw = int(w * 0.24)
+        mx = w - mw - 26 + int((1 - grow) * (mw + 40))
+        head = pygame.Rect(mx, 26, mw, 34)
+        panel(layer, head, None, font(small), CYAN)
+        bottom = int(h * 0.66)
+        ih = max(34, (bottom - head.bottom - 10) // len(MENU) - 6)
+        menu_rects = []
+        for i in range(len(MENU)):
+            rr = pygame.Rect(mx, head.bottom + 8 + i * (ih + 6), mw, ih)
+            menu_rects.append(rr)
+            panel(layer, rr, None, font(small), CYAN, 1.0 if hover == i else 0.0)
         ablit(canvas, layer, (0, 0))
         flush_titles()
-        layer.fill((0, 0, 0, 0))
+
+        big = text(canvas, now.strftime("%H:%M"), max(30, unit // 13), (225, 240, 255), (r.x + 14, r.y + 26))
+        text(canvas, now.strftime(":%S"), max(16, unit // 30), (110, 170, 220), (big.right + 4, big.y + 6))
+        text(canvas, f"{now.year}年{now.month}月{now.day}日 {'月火水木金土日'[now.weekday()]}曜日",
+             small + 1, (140, 180, 220), (r.x + 14, big.bottom + 8))
         yy = r2.y + 30
         for line in (shared.weather or "天気を取得しています").split("\n"):
             for part in wrap(font(small + 1), line, pw - 28, 3):
@@ -699,57 +838,99 @@ def run_window(shared, fullscreen, brain_label, voice_label):
         if fill.width > 0:
             pygame.draw.rect(canvas, mix(CYAN, (255, 255, 255), shared.level), fill, border_radius=4)
 
-        # ---- 右: できること
-        mw = int(w * 0.24)
-        mx = w - mw - 26
-        top = 26
-        ih = int(h * 0.105)
-        menu_rects = []
-        head = pygame.Rect(mx, top, mw, 36)
-        panel(layer, head, None, font(small), CYAN)
-        for i in range(len(MENU)):
-            rr = pygame.Rect(mx, head.bottom + 10 + i * (ih + 8), mw, ih)
-            menu_rects.append(rr)
-            glow = 1.0 if hover == i else 0.0
-            panel(layer, rr, None, font(small), CYAN, glow)
-        ablit(canvas, layer, (0, 0))
-        flush_titles()
-        text(canvas, "できること   番号を言うか、数字キー", small + 1, (170, 215, 255), (head.x + 14, head.centery), "midleft")
+        text(canvas, "できること   番号を言うか数字キー", small, (170, 215, 255), (head.x + 14, head.centery), "midleft")
+        bs = min(36, ih - 10)
         for i, (title, sub, _) in enumerate(MENU):
             rr = menu_rects[i]
-            box = pygame.Rect(rr.x + 12, rr.y + (rr.height - 38) // 2, 38, 38)
+            box = pygame.Rect(rr.x + 10, rr.y + (rr.height - bs) // 2, bs, bs)
             pygame.draw.rect(canvas, (14, 40, 76), box, border_radius=6)
             pygame.draw.rect(canvas, mix(CYAN, (255, 255, 255), 0.4 if hover == i else 0.0), box, 2, border_radius=6)
-            text(canvas, str(i + 1), max(18, unit // 34), (230, 245, 255), box.center, "center")
-            text(canvas, title, max(15, unit // 44), (230, 240, 255), (box.right + 12, rr.y + rr.height * 0.18))
-            text(canvas, sub, small, (120, 160, 200), (box.right + 12, rr.y + rr.height * 0.58))
+            text(canvas, str(i + 1), max(15, bs // 2 + 2), (230, 245, 255), box.center, "center")
+            text(canvas, title, max(14, unit // 50), (230, 240, 255), (box.right + 10, rr.y + rr.height * 0.12))
+            text(canvas, sub, max(11, small - 1), (120, 160, 200), (box.right + 10, rr.y + rr.height * 0.56))
 
-        # ---- 真ん中の下: 状態と字幕
-        label = STATES[state][1]
-        if state == "listening" and shared.follow_until > time.time():
-            label = "聞いています (続けてどうぞ)"
-        text(canvas, label, max(16, unit // 34), mix(STATES[state][0], (255, 255, 255), 0.55),
-             (w // 2, int(center[1] + radius * 2.45)), "center")
-        y = int(center[1] + radius * 2.75)
+        # ---- 真ん中の下: 状態と字幕 (起動中は起動の記録)
+        tw = w - 2 * (max(pw, mw) + 60)
         fs = font(max(15, unit // 40))
         lh = fs.get_linesize()
-        tw = w - 2 * (max(pw, mw) + 60)
-        if shared.you:
-            for line in wrap(fs, "あなた: " + shared.you, tw, 2):
-                text(canvas, line, max(15, unit // 40), (150, 170, 200), (w // 2, y), "midtop")
-                y += lh
-            y += lh // 3
-        if shared.reply:
-            room = max(1, (h - y - lh * 2) // lh)
-            for line in wrap(fs, shared.reply, tw, min(6, room)):
-                img = fs.render(line, True, (240, 245, 255))
-                ablit(canvas, img, img.get_rect(midtop=(w // 2, y)))
-                y += lh
-        if shared.notice:
-            text(canvas, shared.notice, max(15, unit // 40), (255, 130, 140), (w // 2, min(y + lh // 2, h - lh * 2 - 6)), "midtop")
+        y = int(center[1] + int(unit * 0.11) * 2.85)
+        if t < 3.4:
+            for k, line in enumerate(BOOT_LINES):
+                shown = int((t - 0.5 * k) * 40)
+                if shown > 0:
+                    text(canvas, line[:shown], max(14, unit // 46), (120, 210, 255) if k < 4 else (180, 255, 220),
+                         (w // 2, y + k * (lh - 2)), "midtop")
+        else:
+            label = STATES[state][1]
+            if state == "listening" and shared.follow_until > time.time():
+                label = "聞いています (続けてどうぞ)"
+            text(canvas, label, max(16, unit // 34), mix(STATES[state][0], (255, 255, 255), 0.55), (w // 2, y), "center")
+            y += int(lh * 1.1)
+            if shared.you:
+                for line in wrap(fs, "あなた: " + shared.you, tw, 2):
+                    text(canvas, line, max(15, unit // 40), (150, 170, 200), (w // 2, y), "midtop")
+                    y += lh
+                y += lh // 3
+            if shared.reply:
+                room = max(1, (h - 70 - y) // lh)
+                for line in wrap(fs, shared.reply, tw, min(6, room)):
+                    text(canvas, line, max(15, unit // 40), (240, 245, 255), (w // 2, y), "midtop")
+                    y += lh
+            if shared.notice:
+                text(canvas, shared.notice, max(15, unit // 40), (255, 130, 140),
+                     (w // 2, min(y + lh // 2, h - 90)), "midtop")
 
-        hint = f"「{J.NAME}」と呼ぶ / 手をパンパン / クリックかスペースで話す     F 全画面   ESC 終了"
-        text(canvas, hint, max(12, unit // 60), (80, 110, 150), (w // 2, h - 14), "midbottom")
+        # ---- ニュースが流れる帯
+        band = pygame.Rect(0, h - 56, w, 24)
+        layer.fill((0, 0, 0, 0))
+        pygame.draw.rect(layer, (8, 22, 46, 190), band)
+        pygame.draw.line(layer, (*CYAN, 90), band.topleft, band.topright, 1)
+        pygame.draw.line(layer, (*CYAN, 90), band.bottomleft, band.bottomright, 1)
+        ablit(canvas, layer, (0, 0))
+        if shared.ticker != ticker_text:
+            ticker_text = shared.ticker
+            ticker_img = font(small).render(ticker_text, True, (170, 205, 240)) if ticker_text else None
+        if ticker_img:
+            span = ticker_img.get_width() + w
+            x = w - int(t * 70) % span
+            canvas.set_clip(pygame.Rect(70, band.y, w - 70, band.height))
+            ablit(canvas, ticker_img, ticker_img.get_rect(midleft=(x, band.centery)))
+            canvas.set_clip(None)
+        pygame.draw.rect(canvas, (20, 70, 120), (8, band.y + 3, 54, band.height - 6), border_radius=4)
+        text(canvas, "NEWS", small, (220, 240, 255), (35, band.centery), "center")
+
+        hint = f"「{J.NAME}」と呼ぶ / 手をパンパン / クリックかスペースで話す     H できること一覧   F 全画面   ESC 終了"
+        text(canvas, hint, max(12, unit // 60), (90, 120, 160), (w // 2, h - 10), "midbottom")
+
+        # ---- H キー: できること一覧
+        if shared.help:
+            dim = pygame.Surface((w, h), pygame.SRCALPHA)
+            dim.fill((2, 6, 16, 225))
+            ablit(canvas, dim, (0, 0))
+            text(canvas, "できること一覧", max(22, unit // 26), (220, 240, 255), (w // 2, 30), "midtop")
+            text(canvas, "こう話しかけてください。H か ESC で閉じる", small + 1, (120, 170, 220), (w // 2, 30 + unit // 20), "midtop")
+            cols, rows = 4, 3
+            gx, gy, gap = 40, 30 + unit // 20 + 40, 14
+            cw = (w - 2 * gx - gap * (cols - 1)) // cols
+            ch = (h - gy - 30 - gap * (rows - 1)) // rows
+            layer.fill((0, 0, 0, 0))
+            cards = []
+            for i in range(len(HELP)):
+                cr = pygame.Rect(gx + (i % cols) * (cw + gap), gy + (i // cols) * (ch + gap), cw, ch)
+                cards.append(cr)
+                panel(layer, cr, None, font(small), CYAN)
+            ablit(canvas, layer, (0, 0))
+            hs = max(16, unit // 36)
+            es = max(13, unit // 46)
+            for cr, (title, examples) in zip(cards, HELP):
+                text(canvas, title, hs, (120, 220, 255), (cr.x + 14, cr.y + 10))
+                yy = cr.y + 16 + font(hs).get_linesize()
+                for ex in examples:
+                    if ex:
+                        for part in wrap(font(es), ex, cw - 28, 2):
+                            text(canvas, part, es, (220, 232, 250), (cr.x + 14, yy))
+                            yy += font(es).get_linesize()
+                    yy += 6
 
         # Mac の画面は透明度も持っているので、写したあと全部を「不透明」にそろえる
         screen.blit(canvas, (0, 0))
@@ -790,6 +971,7 @@ def main():
     voice_label = {"voicevox": "VOICEVOX", "say": "Mac の声", "print": "なし"}[voice.engine]
     print(f"[{J.NAME}] 頭脳: {brain_label} / 声: {voice_label}")
 
+    J.start_prefetch()
     threading.Thread(target=weather_loop, args=(shared,), daemon=True).start()
     if problem:
         print(problem)
@@ -803,6 +985,7 @@ def main():
     except KeyboardInterrupt:
         pass
     shared.quit = True
+    J.brain_stop(brain)                  # 起動したままの Claude Code も止める
     os._exit(0)     # マイクや Claude Code の待ち時間に引っかからず、すぐ閉じる
 
 

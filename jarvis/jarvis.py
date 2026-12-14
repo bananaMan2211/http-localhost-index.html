@@ -29,6 +29,7 @@ import json
 import os
 import platform
 import queue
+import random
 import re
 import shutil
 import subprocess
@@ -60,6 +61,8 @@ QUIT_WORDS = ("終了", "おやすみ", "バイバイ", "さようなら", "exit
 RESET_WORDS = ("リセット", "忘れて")
 IS_MAC = platform.system() == "Darwin"
 WORK_DIR = os.path.join(os.path.expanduser("~"), ".jarvis")   # Claude Code の会話の置き場所
+MEMO_FILE = os.path.join(os.path.expanduser("~"), "Desktop", "ジャービスのメモ.txt")
+CODE_MODEL = None                  # Claude Code のモデル。None はいつもの。"sonnet" にすると少し速い
 
 PERSONA = f"""あなたは「{NAME}」という名前の、持ち主専用の AI アシスタントです。
 答えはすべて音声で読み上げられます。そのため次を守ってください。
@@ -87,6 +90,7 @@ CODE_SYSTEM = PERSONA + f"""
 - 毎回のメッセージの最初に、今の日付と時刻が (今は ...) の形で書いてあります
 - 天気、ニュース、調べものは WebSearch を使う。場所の指定がなければ{HOME_CITY}
 - メッセージに (参考情報 ...) があるときは、WebSearch を使わずにそれで答える (速く答えるため)
+- (コピーされている文章 ...) があるときは、持ち主が「コピーした文」と言ったらそれのこと
 - 最初の一文で、聞かれたことの答えを言う
 - 持ち主の Mac を操作するときは、答えの文の最後に次の合図を書くと、ジャービスがその操作をします。合図は読み上げられません
   [[open_url: https://...]]          Web ページを開く (YouTube や地図の検索結果も)
@@ -94,6 +98,12 @@ CODE_SYSTEM = PERSONA + f"""
   [[volume: 0から100の数]]            音量を変える
   [[timer: 秒数 | 知らせるときの言葉]]  タイマー
   [[shortcut: 名前 | 渡す文字]]        Mac のショートカットを実行する (家電もこれで動かす。渡す文字がなければ空)
+  [[music: playpause か play か pause か next か previous]]   音楽 (Spotify か ミュージック) の操作
+  [[screenshot]]                     画面のスクショを撮ってデスクトップに保存する
+  [[memo: 内容]]                      持ち主のメモ帳に書く
+  [[reminder: 内容]]                  Mac のリマインダーに追加する
+  [[quit_app: アプリ名]]              アプリを閉じる (英語名)
+  [[dark_mode]]                      ダークモードを切り替える
 - 合図を書いたときは、答えの文で「開きます」「設定しました」のように一言だけ伝える
 - これ以外のことはできないので、できないと短く伝える"""
 
@@ -309,7 +319,7 @@ class Ears:
         level = float(self.np.sqrt(self.np.mean(noise.astype(self.np.float32) ** 2)))
         self.threshold = max(350.0, level * 3.0)
 
-    def record(self, wait_for_speech=8.0, max_len=15.0, tail=0.7, level_cb=None, cancel=None):
+    def record(self, wait_for_speech=8.0, max_len=15.0, tail=0.6, level_cb=None, cancel=None):
         """話し始めを待って録音し、黙ったら止める。何も話さなければ None
         level_cb: 声の大きさ (0..1) を受け取る関数 / cancel: True を返したら録音をやめる関数"""
         np = self.np
@@ -482,11 +492,28 @@ def news(n=5):
     return titles[:n] if titles else None
 
 
+def start_prefetch():
+    """天気とニュースを裏で取っておく (聞かれたときに待たなくていいように)"""
+    def loop():
+        while True:
+            weather() or jma_day(0)
+            news()
+            time.sleep(540)
+    threading.Thread(target=loop, daemon=True).start()
+
+
 def gather_context(text):
     """質問に天気やニュースが要りそうなら、先に取ってきて Claude に渡す"""
     want_w = re.search(r"天気|気温|雨|傘|晴|曇|くもり|雪|寒|暑|服|洗濯|風|おはよう", text)
     want_n = re.search(r"ニュース|出来事|話題|何があった|おはよう", text)
     parts = []
+    if re.search(r"コピー|クリップボード|貼り付け|貼りつけ", text) and IS_MAC:
+        try:
+            clip = subprocess.run(["pbpaste"], capture_output=True, text=True, timeout=3).stdout.strip()
+            if clip:
+                parts.append("コピーされている文章: " + clip[:4000])
+        except Exception:
+            pass
     jobs = []
     if want_w:
         jobs.append(threading.Thread(target=weather))
@@ -539,12 +566,141 @@ def _span_words(sec):
     return "".join(f"{v}{u}" for v, u in ((h, "時間"), (m, "分"), (s_, "秒")) if v)
 
 
+FOLDERS = {"ダウンロード": "~/Downloads", "デスクトップ": "~/Desktop", "書類": "~/Documents",
+           "ドキュメント": "~/Documents", "ピクチャ": "~/Pictures", "ムービー": "~/Movies",
+           "ミュージックフォルダ": "~/Music", "ホーム": "~", "アプリケーション": "/Applications"}
+HELP_SPOKEN = ("時刻、天気、ニュース、タイマーと目覚まし、音楽、スクショ、メモ、リマインダー、検索、道案内、"
+               "アプリを開く閉じる、音量、バッテリー、サイコロなどができます。もちろん、ふつうの質問や相談もできます。")
+
+
+def is_quit(text):
+    """「終了」「おやすみ」だけを言ったら終わる (「Safari を終了して」では終わらない)"""
+    t = _normalize(text).replace(" ", "")
+    t = re.sub(rf"^({'|'.join(WAKE_WORDS)})[、,]?", "", t)
+    return bool(re.fullmatch(r"(終了|おやすみ(なさい)?|バイバイ|さようなら|exit|quit)(して|します|です|だよ)?", t, re.I))
+
+
+def is_help(text):
+    return bool(re.search(r"何ができる|なにができる|できること|使い方|ヘルプ", text))
+
+
+def _alarm_seconds(t):
+    """「7時半に起こして」「午後3時10分に教えて」-> 何秒後か"""
+    m = re.search(r"(午前|午後|朝|夜|夕方)?\s*(\d{1,2})時(半|(\d{1,2})分)?に?", t)
+    if not m or not re.search(r"起こして|教えて|知らせて|アラーム|鳴らして", t) or re.search(r"\d+\s*時間", t):
+        return None
+    h, mi = int(m.group(2)), 30 if m.group(3) == "半" else int(m.group(4) or 0)
+    if h > 23 or mi > 59:
+        return None
+    now = datetime.datetime.now()
+    if m.group(1) in ("午後", "夜", "夕方") and h < 12:
+        h += 12
+    wake_up = "起こして" in t                       # 「起こして」は朝のこと
+    cands = [h] if (m.group(1) or h >= 12 or wake_up) else [h, h + 12]
+    best = None
+    for hh in cands:
+        target = now.replace(hour=hh % 24, minute=mi, second=0, microsecond=0)
+        if target <= now:
+            target += datetime.timedelta(days=1)
+        if best is None or target < best:
+            best = target
+    return int((best - now).total_seconds()), f"{best.hour}時{best.minute}分です。" if best.minute else f"{best.hour}時です。"
+
+
+def quick_long(t, hands):
+    """少し長い言い方でも、すぐできること (メモ、リマインダー、検索、道案内)"""
+    q = urllib.parse.quote
+    m = re.fullmatch(r"(.+?)(って|と|を)メモ(して|しといて|しておいて|に書いて)?", t) or \
+        re.fullmatch(r"メモ(して|に書いて)?[、,\s]+(.+)", t)
+    if m:
+        body = m.group(1) if m.re.pattern.startswith("(.+?)") else m.group(2)
+        out, err = hands.run("memo", {"text": body})
+        return out if err else f"「{body}」とメモしました。"
+    m = re.fullmatch(r"(.+?)(を|って|と)リマインダー(に)?(追加|入れて|登録)(して)?(ください)?", t)
+    if m:
+        out, err = hands.run("reminder", {"text": m.group(1)})
+        return out if err else f"リマインダーに「{m.group(1)}」を追加しました。"
+    m = re.fullmatch(r"(youtube|ユーチューブ)で(.+?)(を)?(見せて|開いて|再生して|流して|検索して|見たい|探して)?", t, re.I)
+    if m:
+        out, err = hands.run("open_url", {"url": "https://www.youtube.com/results?search_query=" + q(m.group(2))})
+        return out if err else f"YouTube で{m.group(2)}を探します。"
+    m = re.fullmatch(r"(spotify|スポティファイ)で(.+?)(を)?(かけて|流して|再生して|聞きたい)?", t, re.I)
+    if m:
+        out, err = _open_spotify_search(hands, m.group(2))
+        return out if err else f"Spotify で{m.group(2)}を探します。"
+    m = re.fullmatch(r"(.+?)(を)?(グーグルで|googleで|ネットで)?検索(して)?(ください)?", t, re.I)
+    if m:
+        out, err = hands.run("open_url", {"url": "https://www.google.com/search?q=" + q(m.group(1))})
+        return out if err else f"{m.group(1)}を検索します。"
+    m = re.fullmatch(r"(.+?)(まで|へ|に)の?(行き方|道順|ルート|道)(を|は)?(教えて|調べて|出して|開いて)?", t)
+    if m:
+        out, err = hands.run("open_url", {"url": "https://www.google.com/maps/dir/?api=1&destination=" + q(m.group(1))})
+        return out if err else f"{m.group(1)}までの道を地図で開きます。"
+    return None
+
+
+def _open_spotify_search(hands, words):
+    if not IS_MAC:
+        return "この道具は Mac でだけ動きます", True
+    try:
+        subprocess.run(["open", "spotify:search:" + urllib.parse.quote(words)], check=True, timeout=10)
+        return "開きました", False
+    except Exception as e:
+        return f"失敗しました: {e}", True
+
+
 def quick_answer(text, hands):
-    """時刻、日付、タイマー、音量、アプリやサイトを開く、今日明日の天気。答えられなければ None"""
+    """Claude に聞かずにすぐ答えられることは、ここで答える。答えられなければ None"""
     t = _normalize(text)
+    if is_help(t):
+        return HELP_SPOKEN
+    if len(t) <= 80:
+        long = quick_long(t, hands)
+        if long:
+            return long
     if len(t) > 30:
         return None
     now = datetime.datetime.now()
+
+    def do(name, args=None):
+        out, err = hands.run(name, args or {})
+        return out if err or out.endswith(("。", "？", "！")) else out + "。"
+
+    if re.search(r"タイマー", t) and re.search(r"あと|残り|何分|どれくらい", t):
+        return do("timer_status")
+    if re.search(r"タイマー", t) and re.search(r"止め|消し|キャンセル|やめ|ストップ", t):
+        return do("timer_cancel")
+    alarm = _alarm_seconds(t)
+    if alarm:
+        sec, label = alarm
+        out, err = hands.run("set_timer", {"seconds": sec, "label": label.replace("です。", "になりました。")})
+        return out if err else f"{label.replace('です。', '')}にお知らせします。"
+    if re.search(r"次の曲|曲を飛ばして|スキップ", t):
+        return do("media", {"action": "next"})
+    if re.search(r"前の曲|一つ前の曲|ひとつ前の曲", t):
+        return do("media", {"action": "previous"})
+    if re.search(r"(音楽|曲|ミュージック)(を)?(止めて|停止|一時停止|ストップ|とめて)", t):
+        return do("media", {"action": "pause"})
+    if re.search(r"(音楽|曲|ミュージック)(を)?(かけて|流して|再生|つけて)", t):
+        return do("media", {"action": "play"})
+    if re.search(r"スクショ|スクリーンショット|画面を(撮|保存)", t):
+        return do("screenshot")
+    if re.fullmatch(r"画面(を)?(消して|オフ|暗くして)", t):
+        return do("display_off")
+    if re.search(r"ダークモード|ライトモード", t):
+        return do("dark_mode")
+    if re.search(r"バッテリー|電池", t):
+        return do("battery")
+    if re.search(r"メモ", t) and re.search(r"読んで|見せて|教えて|確認", t):
+        return do("memo_read")
+    if re.search(r"メモ", t) and re.search(r"消して|削除|空に", t):
+        return do("memo_clear")
+    if re.search(r"サイコロ", t):
+        return f"サイコロは{random.randint(1, 6)}です。"
+    if re.search(r"コイン", t):
+        return f"{random.choice(['表', '裏'])}です。"
+    if re.search(r"じゃんけん", t):
+        return f"じゃんけん、ぽん。{random.choice(['グー', 'チョキ', 'パー'])}！"
 
     if re.fullmatch(r"(今|いま)?(は)?(何時|なんじ|何時何分)(です)?(か)?|(今の)?(時間|時刻)(を)?(教えて)?", t):
         return f"{now.hour}時{now.minute}分です。"
@@ -574,9 +730,19 @@ def quick_answer(text, hands):
         out, err = hands.run("set_volume", {"level": level})
         return out if err else out + "。"
 
+    m = re.fullmatch(r"(.+?)\s*(を)?\s*(閉じて|終了して|終わらせて|やめて)(ください)?", t)
+    if m and m.group(1).strip().lower().replace(" ", "") in APPS:
+        name = m.group(1).strip()
+        out, err = hands.run("quit_app", {"name": APPS[name.lower().replace(" ", "")]})
+        return out if err else f"{name}を閉じました。"
+
     m = re.fullmatch(r"(.+?)\s*(を|で)?\s*(開いて|開けて|ひらいて|起動して|起動|つけて|出して|見せて)(ください|くれ|ちょうだい)?", t)
     if m:
         key = m.group(1).strip().lower().replace(" ", "")
+        folder = FOLDERS.get(key.replace("フォルダー", "").replace("フォルダ", "")) or FOLDERS.get(key)
+        if folder:
+            out, err = hands.run("open_path", {"path": folder})
+            return out if err else f"{m.group(1).strip()}を開きます。"
         if key in SITES:
             out, err = hands.run("open_url", {"url": SITES[key]})
             return out if err else f"{m.group(1).strip()}を開きます。"
@@ -606,7 +772,7 @@ def _current_volume():
 def detect_claps(raw, threshold=350.0):
     """録音が「短くて大きな音が2〜4回」だけなら True。話し声は長く続くので False"""
     import numpy as np
-    x = np.frombuffer(raw, dtype=np.int16).astype(np.float32)
+    x = np.frombuffer(raw[:len(raw) // 2 * 2], dtype=np.int16).astype(np.float32)
     frame = SAMPLE_RATE // 100                                   # 10 ミリ秒ずつ
     n = len(x) // frame
     if n < 5 or n > 300:                                         # 3 秒より長いのは拍手ではない
@@ -638,15 +804,38 @@ def detect_claps(raw, threshold=350.0):
 # ------------------------------------------------------------------
 # 手 (道具を Mac で実行する)
 # ------------------------------------------------------------------
+NOT_ONLY_MAC = ("get_datetime", "set_timer", "timer_status", "timer_cancel", "memo", "memo_read", "memo_clear")
+
+
+def _osa_text(text):
+    """AppleScript の文字列に入れても安全な形にする"""
+    return str(text).replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _osascript(script, timeout=15):
+    r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=timeout)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip()[:200] or "うまく動きませんでした")
+    return r.stdout.strip()
+
+
+def _app_running(name):
+    try:
+        return subprocess.run(["pgrep", "-x", name], capture_output=True).returncode == 0
+    except Exception:
+        return False
+
+
 class Hands:
     def __init__(self, voice):
         self.voice = voice
+        self.timers = []          # [終わる時刻, 知らせる言葉, タイマー]
 
     def run(self, name, args):
         fn = getattr(self, "t_" + name, None)
         if fn is None:
             return f"{name} という道具はありません", True
-        if name != "get_datetime" and not IS_MAC:
+        if name not in NOT_ONLY_MAC and not IS_MAC:
             return "この道具は Mac でだけ動きます", True
         try:
             return fn(**args), False
@@ -677,15 +866,103 @@ class Hands:
 
     def t_set_timer(self, seconds, label):
         seconds = max(1, int(seconds))
+        entry = [time.time() + seconds, label or "時間です", None]
 
         def ring():
+            if entry in self.timers:
+                self.timers.remove(entry)
             chime("Glass")
-            self.voice.say(label or "時間です")
+            self.voice.say(entry[1])
 
         t = threading.Timer(seconds, ring)
         t.daemon = True
+        entry[2] = t
+        self.timers.append(entry)
         t.start()
         return f"{seconds} 秒後に知らせます"
+
+    def t_timer_status(self):
+        if not self.timers:
+            return "動いているタイマーはありません。"
+        left = sorted(int(e[0] - time.time()) for e in self.timers)
+        return "タイマーは、" + "、".join("あと" + _span_words(max(1, x)) for x in left) + "です。"
+
+    def t_timer_cancel(self):
+        n = len(self.timers)
+        for e in list(self.timers):
+            e[2].cancel()
+        self.timers.clear()
+        return f"タイマーを{n}個止めました。" if n else "動いているタイマーはありません。"
+
+    def t_media(self, action):
+        verbs = {"playpause": "playpause", "play": "play", "pause": "pause",
+                 "next": "next track", "previous": "previous track"}
+        if action not in verbs:
+            raise ValueError("その操作はできません")
+        app = "Spotify" if _app_running("Spotify") else "Music"
+        _osascript(f'tell application "{app}" to {verbs[action]}')
+        return {"playpause": "再生と停止を切り替えました", "play": "音楽をかけます", "pause": "音楽を止めました",
+                "next": "次の曲にします", "previous": "前の曲にします"}[action]
+
+    def t_screenshot(self):
+        path = os.path.join(os.path.expanduser("~"), "Desktop",
+                            datetime.datetime.now().strftime("スクショ_%Y%m%d_%H%M%S.png"))
+        subprocess.run(["screencapture", "-x", path], check=True, timeout=20)
+        return "スクショを撮って、デスクトップに保存しました"
+
+    def t_display_off(self):
+        subprocess.run(["pmset", "displaysleepnow"], check=True, timeout=10)
+        return "画面を消しました"
+
+    def t_dark_mode(self):
+        _osascript('tell application "System Events" to tell appearance preferences to set dark mode to not dark mode')
+        return "ダークモードを切り替えました"
+
+    def t_quit_app(self, name):
+        _osascript(f'tell application "{_osa_text(name)}" to quit')
+        return f"{name} を閉じました"
+
+    def t_open_path(self, path):
+        full = os.path.expanduser(path)
+        if not os.path.exists(full):
+            raise FileNotFoundError(f"{path} が見つかりません")
+        subprocess.run(["open", full], check=True)
+        return "開きました"
+
+    def t_battery(self):
+        out = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=10).stdout
+        m = re.search(r"(\d+)%", out)
+        if not m:
+            return "バッテリーの情報が見つかりません"
+        state = "充電中です" if re.search(r"; charging|AC Power", out) and "discharging" not in out else ""
+        return f"バッテリーは{m.group(1)}パーセントです。{state}"
+
+    def t_memo(self, text):
+        os.makedirs(os.path.dirname(MEMO_FILE), exist_ok=True)
+        with open(MEMO_FILE, "a", encoding="utf-8") as f:
+            f.write(datetime.datetime.now().strftime("%m/%d %H:%M  ") + text.strip() + "\n")
+        return "メモしました"
+
+    def t_memo_read(self):
+        if not os.path.exists(MEMO_FILE):
+            return "メモはまだありません。"
+        lines = [x.split("  ", 1)[-1].strip() for x in open(MEMO_FILE, encoding="utf-8") if x.strip()]
+        if not lines:
+            return "メモはまだありません。"
+        last = lines[-5:]
+        return f"メモは{len(lines)}件です。" + "。".join(f"{i + 1}つ目、{x}" for i, x in enumerate(last)) + "。"
+
+    def t_memo_clear(self):
+        if os.path.exists(MEMO_FILE):                  # 消さずに、古いメモとしてとっておく
+            old = MEMO_FILE.replace(".txt", "_古い.txt")
+            with open(old, "a", encoding="utf-8") as f:
+                f.write(open(MEMO_FILE, encoding="utf-8").read())
+            os.remove(MEMO_FILE)
+        return "メモを空にしました。前のメモは「ジャービスのメモ_古い」に残してあります"
+
+    def t_reminder(self, text):
+        _osascript(f'tell application "Reminders" to make new reminder with properties {{name:"{_osa_text(text)}"}}')
+        return "リマインダーに追加しました"
 
     def t_run_shortcut(self, name, input=""):
         if name not in ALLOWED_SHORTCUTS:
@@ -776,7 +1053,7 @@ class Brain:
             raise
 
 
-ACTION_RE = re.compile(r"\[\[\s*(\w+)\s*:\s*(.*?)\s*\]\]", re.S)
+ACTION_RE = re.compile(r"\[\[\s*(\w+)\s*(?::\s*(.*?))?\s*\]\]", re.S)
 
 
 def parse_actions(reply):
@@ -795,6 +1072,18 @@ def parse_actions(reply):
             actions.append(("set_timer", {"seconds": int(parts[0]), "label": parts[1] if len(parts) > 1 else ""}))
         elif kind == "shortcut" and parts[0]:
             actions.append(("run_shortcut", {"name": parts[0], "input": parts[1] if len(parts) > 1 else ""}))
+        elif kind == "music" and parts[0] in ("playpause", "play", "pause", "next", "previous"):
+            actions.append(("media", {"action": parts[0]}))
+        elif kind == "screenshot":
+            actions.append(("screenshot", {}))
+        elif kind == "memo" and parts[0]:
+            actions.append(("memo", {"text": body.strip()}))
+        elif kind == "reminder" and parts[0]:
+            actions.append(("reminder", {"text": body.strip()}))
+        elif kind == "quit_app" and parts[0]:
+            actions.append(("quit_app", {"name": parts[0]}))
+        elif kind == "dark_mode":
+            actions.append(("dark_mode", {}))
     return ACTION_RE.sub("", reply).strip(), actions
 
 
@@ -803,72 +1092,132 @@ class BrainError(Exception):
 
 
 class CodeBrain:
-    """頭脳に Claude Code を使う。Claude の Pro プランのログインで動くので API キーはいらない"""
+    """頭脳に Claude Code を使う。Claude の Pro プランのログインで動くので API キーはいらない。
+    Claude Code は起動したままにしておき、質問を続けて送る (毎回起動するより速い)"""
     streams = True           # 答えを一文ずつ渡せる
+    MAX_TURNS = 40           # これだけ話したら、新しい会話にして速さを保つ
 
     def __init__(self, hands):
         self.hands = hands
-        self.session = None
         self.bin = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
         if not os.path.exists(self.bin):
             raise BrainError("Claude Code が見つかりません")
         os.makedirs(WORK_DIR, exist_ok=True)
         # API キーが設定されていると、Pro ではなく API の料金で動いてしまうので外す
         self.env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+        self.proc = None
+        self.start()                                   # 先に起動しておく
+
+    def start(self):
+        cmd = [self.bin, "-p",
+               "--input-format", "stream-json", "--output-format", "stream-json",
+               "--verbose", "--include-partial-messages",
+               "--tools", "WebSearch", "--allowedTools", "WebSearch",   # 使えるのは Web 検索だけ
+               "--permission-mode", "dontAsk",
+               "--strict-mcp-config",
+               "--effort", EFFORT,
+               "--append-system-prompt", CODE_SYSTEM]
+        if CODE_MODEL:
+            cmd += ["--model", CODE_MODEL]
+        self.err = tempfile.TemporaryFile("w+")
+        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err,
+                                     text=True, bufsize=1, cwd=WORK_DIR, env=self.env)
+        self.events = queue.Queue()
+        threading.Thread(target=self._read, args=(self.proc, self.events), daemon=True).start()
+        self.waiting_result = False
+        self.turns = 0
+
+    @staticmethod
+    def _read(proc, events):
+        for line in proc.stdout:
+            try:
+                events.put(json.loads(line))
+            except json.JSONDecodeError:
+                pass
+        events.put(None)                               # Claude Code が終わった
+
+    def stop(self):
+        if self.proc:
+            try:
+                self.proc.kill()
+            except Exception:
+                pass
+        self.proc = None
 
     def reset(self):
-        self.session = None
+        self.stop()
+        self.start()
+
+    def _error_text(self):
+        try:
+            self.err.seek(0)
+            return self.err.read().strip()[-300:]
+        except Exception:
+            return ""
 
     def ask(self, text, on_sentence=None):
         """on_sentence を渡すと、答えの文ができるたびにそれを呼ぶ (すぐ話し始められる)"""
+        if self.proc is None or self.proc.poll() is not None or self.turns >= self.MAX_TURNS:
+            self.reset()
+        try:                                           # 前の回の残りを読み捨てる
+            while self.waiting_result:
+                ev = self.events.get(timeout=15)
+                if ev is None or ev.get("type") == "result":
+                    self.waiting_result = False
+        except queue.Empty:
+            self.reset()
+
         now = self.hands.t_get_datetime()
         context = gather_context(text)
         prompt = f"(今は {now})\n"
         if context:
             prompt += f"(参考情報。これを使えば調べなくてよい:\n{context})\n"
         prompt += text
-        cmd = [self.bin, "-p", prompt,
-               "--output-format", "stream-json", "--verbose", "--include-partial-messages",
-               "--tools", "WebSearch", "--allowedTools", "WebSearch",   # 使えるのは Web 検索だけ
-               "--permission-mode", "dontAsk",
-               "--strict-mcp-config",
-               "--effort", EFFORT,
-               "--append-system-prompt", CODE_SYSTEM]
-        if self.session:
-            cmd += ["--resume", self.session]                           # 前の会話の続き
+        try:
+            self.proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": prompt}},
+                                             ensure_ascii=False) + "\n")
+            self.proc.stdin.flush()
+        except (BrokenPipeError, OSError, AttributeError):
+            self.stop()
+            raise BrainError(self._error_text() or "Claude Code が止まっています")
+        self.waiting_result = True
+        self.turns += 1
+
         split = SentenceSplitter(on_sentence)
-        result = None
-        with tempfile.TemporaryFile("w+") as err:
-            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True, cwd=WORK_DIR, env=self.env)
-            killer = threading.Timer(240, p.kill)
-            killer.start()
+        said, final = "", None
+        deadline = time.time() + 240
+        while final is None:
             try:
-                for line in p.stdout:
-                    try:
-                        d = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    if d.get("type") == "stream_event":
-                        ev = d.get("event", {})
-                        if ev.get("type") == "content_block_delta" and ev.get("delta", {}).get("type") == "text_delta":
-                            split.feed(ev["delta"].get("text", ""))
-                        elif ev.get("type") == "content_block_stop":
-                            split.flush()
-                    elif d.get("type") == "result":
-                        result = d
-                p.wait()
-            finally:
-                killer.cancel()
-            if result is None:
-                if p.returncode and p.returncode < 0:
-                    return "時間がかかりすぎたので止めました。もう一度お願いします。"
-                err.seek(0)
-                raise BrainError(err.read().strip()[:300] or "Claude Code から返事がありません")
-        if result.get("is_error"):
-            raise BrainError(str(result.get("result", ""))[:300])
-        self.session = result.get("session_id") or self.session
+                ev = self.events.get(timeout=max(0.1, deadline - time.time()))
+            except queue.Empty:
+                self.stop()
+                return "時間がかかりすぎたので止めました。もう一度お願いします。"
+            if ev is None:
+                msg = self._error_text()
+                self.stop()
+                raise BrainError(msg or "Claude Code が止まりました")
+            kind = ev.get("type")
+            if kind == "stream_event":
+                e = ev.get("event", {})
+                et = e.get("type")
+                if et == "message_start":
+                    said = ""
+                elif et == "content_block_delta" and e.get("delta", {}).get("type") == "text_delta":
+                    piece = e["delta"].get("text", "")
+                    said += piece
+                    split.feed(piece)
+                elif et == "content_block_stop":
+                    split.flush()
+                elif et == "message_delta" and e.get("delta", {}).get("stop_reason") in (
+                        "end_turn", "stop_sequence", "max_tokens", "refusal"):
+                    final = said                       # 答えが出そろった。結果の知らせは待たない
+            elif kind == "result":
+                self.waiting_result = False
+                if ev.get("is_error"):
+                    raise BrainError(str(ev.get("result", ""))[:300] or self._error_text())
+                final = str(ev.get("result") or said)
         split.flush()
-        reply, actions = parse_actions(str(result.get("result", "")))
+        reply, actions = parse_actions(final)
         for name, args in actions:
             print(f"  \033[90m[{name}] {json.dumps(args, ensure_ascii=False)}\033[0m")
             out, failed = self.hands.run(name, args)
@@ -965,6 +1314,7 @@ def main():
         print(f"  「{NAME}、今何時？」のように呼びかけてください。Ctrl+C で終了")
     elif ears:
         print("  Enter を押してから話してください (文字を打って Enter でも OK)。Ctrl+C で終了")
+    start_prefetch()
     voice.say(f"{NAME}、起動しました。")
 
     while True:
@@ -994,7 +1344,7 @@ def main():
                 continue
             print(f"\033[33mあなた:\033[0m {text}")
 
-            if any(w in text for w in QUIT_WORDS):
+            if is_quit(text):
                 voice.say("おやすみなさい。")
                 break
             if any(w == text.strip("。 ") or text.startswith(w) for w in RESET_WORDS):
@@ -1025,8 +1375,16 @@ def main():
             voice.say("うまく答えられませんでした。")
         except Exception as e:
             if args.brain != "api":
+                brain_stop(brain)
                 raise
             handle_api_error(e, voice)
+    brain_stop(brain)
+
+
+def brain_stop(brain):
+    """起動したままの Claude Code を止める"""
+    if hasattr(brain, "stop"):
+        brain.stop()
 
 
 def handle_api_error(e, voice):
