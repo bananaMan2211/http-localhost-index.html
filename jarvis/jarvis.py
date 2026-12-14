@@ -866,6 +866,17 @@ class PluginContext:
         self.hands = hands
         self.is_mac = IS_MAC
         self.home_city = HOME_CITY
+        self.lat, self.lon = HOME_LAT, HOME_LON
+
+    def copy(self, text):
+        """クリップボードに入れる (Mac)。できたら True"""
+        if not shutil.which("pbcopy"):
+            return False
+        try:
+            subprocess.run(["pbcopy"], input=text, text=True, timeout=5, check=True)
+            return True
+        except Exception:
+            return False
 
     def run(self, tool, **args):
         """ジャービスの手を使う (例: ctx.run("set_timer", seconds=60, label="1分たちました。"))"""
@@ -926,8 +937,9 @@ def is_plugin_help(text):
 def plugin_list_spoken():
     if not PLUGINS:
         return "拡張機能は入っていません。plugins フォルダに入れると増えます。"
-    names = "、".join(p.NAME for p in PLUGINS)
-    return f"今入っている拡張機能は、{names}の{len(PLUGINS)}つです。"
+    names = "、".join(p.NAME for p in PLUGINS[:6])
+    more = "などです。H キーを2回押すと、全部の一覧が見られます。" if len(PLUGINS) > 6 else "です。"
+    return f"拡張機能は{len(PLUGINS)}個入っています。{names}{more}"
 
 
 def plugin_answer(text, hands, first=False):

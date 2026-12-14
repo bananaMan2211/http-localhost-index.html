@@ -715,6 +715,11 @@ PLUGIN_HOWTO = ("自分で作る", ["見本は plugins の _tehon.py", "コピ�
                                  "起動しなおすと増える"])
 
 
+def plugin_pages():
+    """拡張機能の一覧は、1ページに12枚"""
+    return max(1, -(-(len(J.PLUGINS) + 1) // 12))
+
+
 def hexagon(cx, cy, r):
     return [(cx + r * math.cos(math.pi / 3 * k + math.pi / 6), cy + r * math.sin(math.pi / 3 * k + math.pi / 6))
             for k in range(6)]
@@ -933,7 +938,7 @@ def run_window(shared, fullscreen, brain_label, voice_labels):
                     else:
                         shared.quit = True
                 elif ev.key == pygame.K_h:
-                    shared.help = (shared.help + 1) % 3          # できること -> 拡張機能 -> 閉じる
+                    shared.help = (shared.help + 1) % (2 + plugin_pages())   # できること -> 拡張機能 -> 閉じる
                 elif ev.key == pygame.K_f:
                     fullscreen = not fullscreen
                     screen = pygame.display.set_mode((0, 0) if fullscreen else size,
@@ -1161,10 +1166,15 @@ def run_window(shared, fullscreen, brain_label, voice_labels):
             dim = pygame.Surface((w, h), pygame.SRCALPHA)
             dim.fill((2, 6, 16, 225))
             ablit(canvas, dim, (0, 0))
-            if shared.help == 2:
-                pages = [(p.NAME, p.HELP[:5]) for p in J.PLUGINS][:11] + [PLUGIN_HOWTO]
-                text(canvas, f"拡張機能 ({len(J.PLUGINS)}個)", max(22, unit // 26), (220, 240, 255), (w // 2, 30), "midtop")
-                text(canvas, "plugins フォルダに入れるだけで増えます。H か ESC で閉じる", small + 1,
+            if shared.help >= 2:
+                page = min(shared.help - 2, plugin_pages() - 1)
+                cards_all = [(p.NAME, p.HELP[:5]) for p in J.PLUGINS] + [PLUGIN_HOWTO]
+                pages = cards_all[page * 12:(page + 1) * 12]
+                n_pages = plugin_pages()
+                head = f"拡張機能 ({len(J.PLUGINS)}個)" + (f"   {page + 1} / {n_pages}" if n_pages > 1 else "")
+                text(canvas, head, max(22, unit // 26), (220, 240, 255), (w // 2, 30), "midtop")
+                nxt = "H で次のページ" if page + 1 < n_pages else "H で閉じる"
+                text(canvas, f"plugins フォルダに入れるだけで増えます。{nxt} / ESC で閉じる", small + 1,
                      (120, 170, 220), (w // 2, 30 + unit // 20), "midtop")
             else:
                 pages = HELP
