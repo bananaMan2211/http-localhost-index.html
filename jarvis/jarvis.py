@@ -36,6 +36,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -363,7 +364,17 @@ _cache = {}
 
 def _fetch(url, timeout=4):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (jarvis voice assistant)"})
-    return urllib.request.urlopen(req, timeout=timeout).read()
+    try:
+        return urllib.request.urlopen(req, timeout=timeout).read()
+    except urllib.error.URLError as e:
+        # Mac の Python は https の証明書を持っていないことがあるので、Mac の curl で取り直す
+        if "CERTIFICATE" not in str(e).upper() or not shutil.which("curl"):
+            raise
+        r = subprocess.run(["curl", "-fsSL", "-m", str(timeout), "-A", "Mozilla/5.0 (jarvis voice assistant)", url],
+                           capture_output=True, timeout=timeout + 2)
+        if r.returncode != 0:
+            raise
+        return r.stdout
 
 
 def _cached(key, ttl, fn):
