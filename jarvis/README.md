@@ -4,7 +4,7 @@
 
 | 役割 | 使うもの |
 |---|---|
-| 頭脳 | Claude (Claude API) |
+| 頭脳 | Claude (Claude Code を使うので Pro プランだけで動く。API キー不要) |
 | 耳 (声を文字に) | Mac のマイク + Google の無料音声認識 |
 | 口 (文字を声に) | VOICEVOX (開いていれば) または Mac の声 Kyoko |
 | 手 (Mac の操作) | ブラウザ、アプリ起動、音量、タイマー、Mac のショートカット |
@@ -18,21 +18,21 @@
 python3 -m pip install -r requirements.txt
 ```
 
-2. Claude API を使えるようにします。ブラウザでログインする方法と、API キーを使う方法があります。
+2. Claude Code を入れます (Homebrew はいりません)。
 
 ```bash
-ant auth login
+curl -fsSL https://claude.ai/install.sh | bash
 ```
 
-API キーを使う場合は、[Claude Console](https://console.anthropic.com) でキーを作って、次のように設定します。
+3. Claude Code にログインします。次のコマンドで起動して、`/login` と打ち、ブラウザでいつもの Claude のアカウント (Pro) を選びます。終わったら `/exit` で閉じます。
 
 ```bash
-export ANTHROPIC_API_KEY=sk-ant-...
+claude
 ```
 
-Claude API は claude.ai のプランとは別で、使った分だけ料金がかかります。会話 1 回でおよそ数円です (Web 検索を使うと少し増えます)。
+ジャービスの会話は Pro の使用量から使われます。追加の料金はかかりません。
 
-3. (好みで) [VOICEVOX](https://voicevox.hiroshiba.jp) を入れて、アプリを開いておきます。開いていると四国めたんの声で話します。
+4. (好みで) [VOICEVOX](https://voicevox.hiroshiba.jp) を入れて、アプリを開いておきます。開いていると四国めたんの声で話します。
 
 ## 起動
 
@@ -80,6 +80,14 @@ Mac の「ショートカット」アプリで、家電を動かすショート�
 
 ```python
 ALLOWED_SHORTCUTS = ["電気を消す", "エアコンをつける"]
+```
+
+## Claude API で動かす (速さ重視)
+
+API キー (使った分だけ料金) があれば、次のように起動すると返事が速くなります。
+
+```bash
+python3 jarvis.py --brain api
 ```
 
 ## 変えられるところ (`jarvis.py` の上のほう)

@@ -7,9 +7,9 @@ jarvis.py
   python3 jarvis.py --wake     ずっと聞いていて、「ジャービス」と呼ばれたときだけ動く
   python3 jarvis.py --text     マイクを使わず、文字だけでやりとりする
 
-頭脳は Claude (Claude API)。最初に一度だけ、ターミナルで次のどちらかを済ませておく:
-  ant auth login                     (ブラウザでログイン)
-  export ANTHROPIC_API_KEY=sk-...    (API キーを使う場合)
+頭脳は Claude。ふつうは Claude Code を使うので、Claude の Pro プランだけで動く (API キー不要)。
+  最初に一度だけ、ターミナルで Claude Code を入れて、claude と打ってログインしておく。
+  python3 jarvis.py --brain api   にすると、Claude API (API キー、使った分だけ料金) で動く。
 
 声:
   - VOICEVOX アプリを開いていれば、その声 (四国めたん) で話す
@@ -38,8 +38,6 @@ import time
 import urllib.parse
 import urllib.request
 
-import anthropic
-
 # ------------------------------------------------------------------
 # 設定
 # ------------------------------------------------------------------
@@ -57,22 +55,41 @@ MAX_MESSAGES = 60                  # 会話がこれより長くなったら、�
 QUIT_WORDS = ("終了", "おやすみ", "バイバイ", "さようなら", "exit", "quit")
 RESET_WORDS = ("リセット", "忘れて")
 IS_MAC = platform.system() == "Darwin"
+WORK_DIR = os.path.join(os.path.expanduser("~"), ".jarvis")   # Claude Code の会話の置き場所
 
-SYSTEM = f"""あなたは「{NAME}」という名前の、持ち主専用の AI アシスタントです。
+PERSONA = f"""あなたは「{NAME}」という名前の、持ち主専用の AI アシスタントです。
 答えはすべて音声で読み上げられます。そのため次を守ってください。
 - 日本語の話し言葉で、ふだんは1〜3文に短くまとめる
-- 箇条書き、マークダウン記号、URL、絵文字、括弧書きは使わない
+- 箇条書き、マークダウン記号、URL、絵文字、括弧書き、出典の一覧は使わない
 - 数字や時刻は読み上げやすい形で言う (例: 14時30分)
+
+「おはよう」と言われたら、日付と曜日、{HOME_CITY}の今日の天気、主なニュースを3つ、全部で6文以内で伝えてください。
+お金の支払い、メッセージやメールの送信、ファイルの削除はしません。"""
+
+# Claude API で動かすとき (--brain api)
+SYSTEM = PERSONA + f"""
 
 道具を使って、持ち主の Mac で作業できます。
 - 時刻や日付は get_datetime で確かめる
 - 天気、ニュース、調べものは web_search を使う。場所の指定がなければ{HOME_CITY}
 - サイトを開く、アプリを起動する、音量を変える、タイマー、Mac のショートカットの実行ができる
 - 家電は、持ち主が作った Mac のショートカット (Apple のホームや SwitchBot) を run_shortcut で動かす
-- できないことは、できないと短く伝える。道具でできることは、やってから結果を一言で伝える
+- できないことは、できないと短く伝える。道具でできることは、やってから結果を一言で伝える"""
 
-「おはよう」と言われたら、日付と曜日、{HOME_CITY}の今日の天気、主なニュースを3つ、全部で6文以内で伝えてください。
-お金の支払い、メッセージやメールの送信、ファイルの削除は、道具にないのでしません。"""
+# Claude Code で動かすとき (ふつう)。Mac の操作は、答えの最後に書く合図でジャービスが行う
+CODE_SYSTEM = PERSONA + f"""
+
+あなたは音声アシスタントとして呼ばれています。コードやファイルの作業はしません。
+- 毎回のメッセージの最初に、今の日付と時刻が (今は ...) の形で書いてあります
+- 天気、ニュース、調べものは WebSearch を使う。場所の指定がなければ{HOME_CITY}
+- 持ち主の Mac を操作するときは、答えの文の最後に次の合図を書くと、ジャービスがその操作をします。合図は読み上げられません
+  [[open_url: https://...]]          Web ページを開く (YouTube や地図の検索結果も)
+  [[open_app: アプリ名]]              Mac のアプリを起動する (英語名。例: Safari, Spotify, Calendar)
+  [[volume: 0から100の数]]            音量を変える
+  [[timer: 秒数 | 知らせるときの言葉]]  タイマー
+  [[shortcut: 名前 | 渡す文字]]        Mac のショートカットを実行する (家電もこれで動かす。渡す文字がなければ空)
+- 合図を書いたときは、答えの文で「開きます」「設定しました」のように一言だけ伝える
+- これ以外のことはできないので、できないと短く伝える"""
 
 TOOLS = [
     {
@@ -209,6 +226,9 @@ class Voice:
 
 
 def clean_for_speech(text):
+    text = re.split(r"\n\s*(?:Sources|出典|参考)\s*[:：]", text)[0]   # 出典の一覧は読まない
+    text = re.sub(r"\[\[.*?\]\]", "", text)                       # 操作の合図
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)            # [文字](URL) -> 文字
     text = re.sub(r"https?://\S+", "", text)
     text = re.sub(r"[*#`_>|]", "", text)
     return re.sub(r"\s+", " ", text).strip()
@@ -418,6 +438,79 @@ class Brain:
             raise
 
 
+ACTION_RE = re.compile(r"\[\[\s*(\w+)\s*:\s*(.*?)\s*\]\]", re.S)
+
+
+def parse_actions(reply):
+    """答えの中の [[合図: ...]] を取り出して (道具の名前, 引数) の一覧にする"""
+    actions = []
+    for kind, body in ACTION_RE.findall(reply):
+        parts = [x.strip() for x in body.split("|")]
+        kind = kind.lower()
+        if kind == "open_url":
+            actions.append(("open_url", {"url": parts[0]}))
+        elif kind == "open_app":
+            actions.append(("open_app", {"name": parts[0]}))
+        elif kind == "volume" and re.fullmatch(r"\d+", parts[0]):
+            actions.append(("set_volume", {"level": int(parts[0])}))
+        elif kind == "timer" and re.fullmatch(r"\d+", parts[0]):
+            actions.append(("set_timer", {"seconds": int(parts[0]), "label": parts[1] if len(parts) > 1 else ""}))
+        elif kind == "shortcut" and parts[0]:
+            actions.append(("run_shortcut", {"name": parts[0], "input": parts[1] if len(parts) > 1 else ""}))
+    return ACTION_RE.sub("", reply).strip(), actions
+
+
+class BrainError(Exception):
+    pass
+
+
+class CodeBrain:
+    """頭脳に Claude Code を使う。Claude の Pro プランのログインで動くので API キーはいらない"""
+
+    def __init__(self, hands):
+        self.hands = hands
+        self.session = None
+        self.bin = shutil.which("claude") or os.path.expanduser("~/.local/bin/claude")
+        if not os.path.exists(self.bin):
+            raise BrainError("Claude Code が見つかりません")
+        os.makedirs(WORK_DIR, exist_ok=True)
+        # API キーが設定されていると、Pro ではなく API の料金で動いてしまうので外す
+        self.env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+
+    def reset(self):
+        self.session = None
+
+    def ask(self, text):
+        now = self.hands.t_get_datetime()
+        cmd = [self.bin, "-p", f"(今は {now})\n{text}",
+               "--output-format", "json",
+               "--tools", "WebSearch", "--allowedTools", "WebSearch",   # 使えるのは Web 検索だけ
+               "--permission-mode", "dontAsk",
+               "--strict-mcp-config",
+               "--effort", EFFORT,
+               "--append-system-prompt", CODE_SYSTEM]
+        if self.session:
+            cmd += ["--resume", self.session]                           # 前の会話の続き
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True, timeout=240, cwd=WORK_DIR, env=self.env)
+        except subprocess.TimeoutExpired:
+            return "時間がかかりすぎたので止めました。もう一度お願いします。"
+        try:
+            data = json.loads(r.stdout)
+        except json.JSONDecodeError:
+            raise BrainError((r.stderr or r.stdout).strip()[:300] or "Claude Code から返事がありません")
+        if data.get("is_error"):
+            raise BrainError(str(data.get("result", ""))[:300])
+        self.session = data.get("session_id") or self.session
+        reply, actions = parse_actions(str(data.get("result", "")))
+        for name, args in actions:
+            print(f"  \033[90m[{name}] {json.dumps(args, ensure_ascii=False)}\033[0m")
+            out, err = self.hands.run(name, args)
+            if err:
+                reply += f" ただ、うまくいきませんでした。{out}"
+        return reply or "はい。"
+
+
 # ------------------------------------------------------------------
 # メイン
 # ------------------------------------------------------------------
@@ -433,6 +526,8 @@ def main():
     ap = argparse.ArgumentParser(description="声で話せる自分専用 AI アシスタント")
     ap.add_argument("--wake", action="store_true", help="ずっと聞いていて「ジャービス」と呼ばれたら動く")
     ap.add_argument("--text", action="store_true", help="マイクを使わず文字だけでやりとりする")
+    ap.add_argument("--brain", choices=["code", "api"], default="code",
+                    help="code = Claude Code (Pro プランで動く) / api = Claude API (API キーが必要)")
     ap.add_argument("--voice", choices=["auto", "voicevox", "say", "none"], default="auto",
                     help="話す声 (auto = VOICEVOX があればそれ、なければ Mac の声)")
     args = ap.parse_args()
@@ -444,10 +539,23 @@ def main():
             ears = Ears()
         except Exception as e:
             print(f"マイクが使えないので文字だけで動きます ({e})")
-    brain = Brain(anthropic.Anthropic(), Hands(voice))
+    hands = Hands(voice)
+    if args.brain == "api":
+        import anthropic
+        brain = Brain(anthropic.Anthropic(), hands)
+        brain_name = f"Claude API ({MODEL})"
+    else:
+        try:
+            brain = CodeBrain(hands)
+        except BrainError:
+            print("Claude Code が入っていません。ターミナルで次のコマンドを実行して入れてから、")
+            print("claude と打ってログインし、もう一度起動してください。")
+            print("  curl -fsSL https://claude.ai/install.sh | bash")
+            return
+        brain_name = "Claude Code (Pro プラン)"
 
     voice_name = {"voicevox": "VOICEVOX", "say": "Mac の声", "print": "なし (文字だけ)"}[voice.engine]
-    print(f"[{NAME}] 声: {voice_name} / 耳: {'マイク' if ears else '文字'} / 頭脳: {MODEL}")
+    print(f"[{NAME}] 声: {voice_name} / 耳: {'マイク' if ears else '文字'} / 頭脳: {brain_name}")
     if ears and args.wake:
         print(f"  「{NAME}、今何時？」のように呼びかけてください。Ctrl+C で終了")
     elif ears:
@@ -489,22 +597,39 @@ def main():
                 voice.say("会話を忘れました。")
                 continue
 
+            if args.brain == "code":
+                print("  (考えています)", flush=True)
             voice.say(brain.ask(text))
         except KeyboardInterrupt:
             print()
             break
-        except anthropic.AuthenticationError:
-            print("\nClaude にログインできていません。ターミナルで次のどちらかをしてから、もう一度起動してください。")
-            print("  ant auth login")
-            print("  export ANTHROPIC_API_KEY=sk-ant-...   (Claude Console で作った API キー)")
-            break
-        except anthropic.RateLimitError:
-            voice.say("少し混み合っています。少し待ってからもう一度お願いします。")
-        except anthropic.APIStatusError as e:
-            print(f"  (Claude API のエラー {e.status_code}: {e.message})")
+        except BrainError as e:
+            msg = str(e)
+            print(f"  (Claude Code のエラー: {msg})")
+            if re.search(r"login|log in|/login|auth|credential|API key", msg, re.I):
+                print("  Claude Code にログインできていません。ターミナルで claude と打ち、/login でログインしてください。")
+                break
             voice.say("うまく答えられませんでした。")
-        except anthropic.APIConnectionError:
-            voice.say("インターネットにつながりません。")
+        except Exception as e:
+            if args.brain != "api":
+                raise
+            handle_api_error(e, voice)
+
+
+def handle_api_error(e, voice):
+    import anthropic
+    if isinstance(e, anthropic.AuthenticationError):
+        print("\nClaude API にログインできていません。ANTHROPIC_API_KEY を設定してから、もう一度起動してください。")
+        sys.exit(1)
+    elif isinstance(e, anthropic.RateLimitError):
+        voice.say("少し混み合っています。少し待ってからもう一度お願いします。")
+    elif isinstance(e, anthropic.APIStatusError):
+        print(f"  (Claude API のエラー {e.status_code}: {e.message})")
+        voice.say("うまく答えられませんでした。")
+    elif isinstance(e, anthropic.APIConnectionError):
+        voice.say("インターネットにつながりません。")
+    else:
+        raise e
 
 
 if __name__ == "__main__":
