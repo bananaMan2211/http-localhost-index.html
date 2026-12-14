@@ -264,8 +264,9 @@ class Ears:
         level = float(self.np.sqrt(self.np.mean(noise.astype(self.np.float32) ** 2)))
         self.threshold = max(350.0, level * 3.0)
 
-    def record(self, wait_for_speech=8.0, max_len=15.0, tail=0.9):
-        """話し始めを待って録音し、黙ったら止める。何も話さなければ None"""
+    def record(self, wait_for_speech=8.0, max_len=15.0, tail=0.9, level_cb=None, cancel=None):
+        """話し始めを待って録音し、黙ったら止める。何も話さなければ None
+        level_cb: 声の大きさ (0..1) を受け取る関数 / cancel: True を返したら録音をやめる関数"""
         np = self.np
         if self.threshold is None:
             self.calibrate()
@@ -275,6 +276,10 @@ class Ears:
             while True:
                 data, _ = stream.read(block)
                 rms = float(np.sqrt(np.mean(data.astype(np.float32) ** 2)))
+                if level_cb:
+                    level_cb(min(1.0, rms / (self.threshold * 6.0)))
+                if cancel and cancel():
+                    return None
                 if not started:
                     chunks = (chunks + [data])[-10:]          # 話し始めの直前も少し残す
                     waited += 0.03
