@@ -16,11 +16,13 @@ jarvis_app.py
   - H キーか「何ができる？」で、できること一覧が出る
   - 名前を呼ばなくても、スペースキーを押せば、そのまま聞いてくれる
   - 答えたあと 8 秒間は、名前を呼ばずに続けて話せる (最後に答えた人が聞く)
-  - 「終了」「おやすみ」と言うとウィンドウが閉じる
+  - 話している途中で「終了」「ストップ」「止めて」と言うと、すぐ黙る (スペース、クリック、ESC でも)
+  - 静かなときに「終了」「おやすみ」と言うとウィンドウが閉じる
+  - plugins フォルダの拡張機能で、できることが増える (H を2回押すと一覧)
 
 二人の名前、話し方、声、色は jarvis.py の ASSISTANTS で変えられる。
 
-キー: 1〜9 = できること / Tab = 話す相手を切り替え / H = できること一覧 / スペース = 話す /
+キー: 1〜9 = できること / Tab = 話す相手を切り替え / H = 一覧 (2回で拡張機能) / スペース = 話す・止める /
       F = 全画面の切り替え / ESC = 終了
 同じフォルダに jarvis.py が必要 (頭脳、耳、声、Mac の操作はそちらを使う)。
 """
@@ -50,6 +52,7 @@ PUSH_WAIT_SECONDS = 8.0      # クリックしてから話し始めるまで待�
 A = J.ASSISTANTS            # アシスタントたち (jarvis.py で決める)
 TWO = len(A) >= 2
 DIALOG_TURNS = 6            # 「二人で話して」のとき、何回やりとりするか
+STOP_LOUDNESS = 2.2         # 話している最中の「ストップ」は、ふだんの何倍の大きさの声から聞くか
 CLAP_REPLIES = ["はい、お呼びですか？", "はーい、なになに？"]
 BYES = ["おやすみなさい。", "またね！"]
 
@@ -95,17 +98,33 @@ class Shared:
         self.follow_until = 0.0
         self.weather = ""         # 左の天気の欄
         self.ticker = ""          # 下に流れるニュース
-        self.help = False         # できること一覧を出しているか
+        self.help = 0             # 一覧を出しているか (0 なし / 1 できること / 2 拡張機能)
         self.active = 0           # 今、話を聞く人 (A の何番目か)
         self.speaker = 0          # 今、話している人
         self.reply_who = 0        # 字幕の答えを言った人
+        self.busy = False         # 答えている途中 (考え中か、話し中)
+        self.cut = False          # 「終了」「ストップ」で止められた
+        self.mic = threading.Lock()   # マイクを使うのは一度に一人だけ
+        self.confirming = False   # 「実行していいですか？」の返事を待っている
+
+    def stop_talking(self, why="話すのをやめました"):
+        """話している途中でも止める"""
+        if not (self.busy or self.speaking):
+            return False
+        self.cut = True
+        self.push = False
+        if self.voice:
+            self.voice.stop()
+        self.notice = why
+        print(f"  ({why})")
+        return True
 
     def set_level(self, v):
         self.level = max(v, self.level * 0.6)
 
     @property
     def speaking(self):
-        return bool(self.voice and self.voice.pending > 0)
+        return bool(self.voice and self.voice.pending > 0 and not self.cut)
 
 
 class ScreenVoice(J.Voice):
@@ -123,6 +142,8 @@ class ScreenVoice(J.Voice):
     def say(self, text, who=None):
         """ひとまとまりの返事"""
         who, k = self._who(who)
+        if self.shared.cut:                      # 止められたあとは話さない
+            return
         self.shared.reply = J.clean_for_speech(text)
         self.shared.reply_who = self.shared.speaker = k
         self.say_async(text, who)
@@ -131,6 +152,8 @@ class ScreenVoice(J.Voice):
     def say_part(self, text, who=None):
         """流れてくる返事の一文。画面には続けて足していく"""
         who, k = self._who(who)
+        if self.shared.cut:
+            return
         if self.shared.reply_who != k:
             self.shared.reply = ""
         self.shared.reply += J.clean_for_speech(text)
@@ -201,12 +224,15 @@ def worker(shared, ears, brains, voice, hands, brain_kind):
     def confirm_by_voice(prompt):
         """ショートカットを動かす前の確認を、声でする"""
         name = re.search(r"「(.+?)」", prompt)
+        shared.confirming = True
         voice.say(f"ショートカットの「{name.group(1) if name else ''}」を実行していいですか？")
         shared.state = "listening"
-        raw = ears.record(wait_for_speech=6, level_cb=shared.set_level, cancel=cancel_any)
+        with shared.mic:
+            raw = ears.record(wait_for_speech=6, level_cb=shared.set_level, cancel=cancel_any)
         heard = ears.transcribe(raw) if raw else ""
         shared.you = heard
         shared.state = "thinking"
+        shared.confirming = False
         return "y" if re.search(r"はい|いいよ|お願い|オッケー|OK|うん|実行", heard, re.I) else "n"
 
     J.input_line = confirm_by_voice
@@ -221,8 +247,11 @@ def worker(shared, ears, brains, voice, hands, brain_kind):
         shared.state = "thinking"
         shared.reply, shared.reply_who = "", k
         brain = brains[k]
+        if shared.cut:
+            return ""
         if brain.streams:
-            reply = brain.ask(prompt, on_sentence=lambda part: voice.say_part(part, who))   # できた文から話す
+            reply = brain.ask(prompt, on_sentence=lambda part: voice.say_part(part, who),   # できた文から話す
+                              cancel=lambda: shared.cut)
             voice.wait()
         else:
             reply = brain.ask(prompt)
@@ -236,7 +265,7 @@ def worker(shared, ears, brains, voice, hands, brain_kind):
         prompt = (f"(持ち主が、あなたと{partner}が「{topic}」について話すのを聞きたいそうです。"
                   f"{partner}に話しかけて、話を始めてください。1〜2文で。)")
         for i in range(DIALOG_TURNS):
-            if interrupted():
+            if interrupted() or shared.cut:
                 break
             k = order[i % len(order)]
             if i == DIALOG_TURNS - 1:
@@ -249,12 +278,25 @@ def worker(shared, ears, brains, voice, hands, brain_kind):
         """二人とも答える。あとの人は、前の人の答えを知っている"""
         said = ask_as(first, question)
         for k in others(first):
-            if interrupted():
+            if interrupted() or shared.cut:
                 break
             said = ask_as(k, f"{question}\n({A[first]['name']}はこう答えました: 「{J.clean_for_speech(said)}」。"
                              f"同じことは言わずに、あなたらしく短く答えてください。)")
 
     def handle(text, k=None, shown=None, heard=None):
+        """聞いたことに答える。終わるなら False"""
+        shared.cut = False
+        shared.busy = True
+        try:
+            return answer(text, k, shown, heard)
+        finally:
+            shared.busy = False
+            if shared.cut:                                  # 止められたら、すぐ次を聞く
+                voice.stop()
+                shared.follow_until = time.time() + FOLLOW_UP_SECONDS
+            shared.cut = False
+
+    def answer(text, k=None, shown=None, heard=None):
         """聞いたことに答える。終わるなら False。heard は名前を外す前の言葉"""
         k = shared.active if k is None else k
         shared.active = k
@@ -268,7 +310,7 @@ def worker(shared, ears, brains, voice, hands, brain_kind):
             for i in [k] + others(k):
                 voice.say(BYES[i % len(BYES)], A[i])
             return False
-        shared.help = J.is_help(text)                       # 「何ができる？」なら一覧を出す
+        shared.help = 2 if J.is_plugin_help(text) else (1 if J.is_help(text) else 0)   # 一覧を出す
         topic = talk_topic(heard) if TWO else None
         both = both_question(heard) if TWO and topic is None else None
         if J.is_reset(text):
@@ -314,8 +356,9 @@ def worker(shared, ears, brains, voice, hands, brain_kind):
                 J.chime()
             shared.state = "listening" if direct else "idle"
             wait = PUSH_WAIT_SECONDS if push else (follow_left if direct else 0)
-            raw = ears.record(wait_for_speech=wait, level_cb=shared.set_level,
-                              cancel=cancel_any if push else cancel_idle)
+            with shared.mic:
+                raw = ears.record(wait_for_speech=wait, level_cb=shared.set_level,
+                                  cancel=cancel_any if push else cancel_idle)
             shared.level = 0.0
             if raw is None:
                 if not shared.push and shared.pick is None:
@@ -380,6 +423,31 @@ def worker(shared, ears, brains, voice, hands, brain_kind):
             shared.notice = str(e)[:80] or e.__class__.__name__
             time.sleep(2)
     shared.quit = True
+
+
+def barge_in_loop(shared, ears):
+    """答えている最中も耳をすませて、「終了」「ストップ」「止めて」と言われたら、すぐ黙る"""
+    while not shared.quit:
+        if not (shared.busy or shared.speaking) or shared.cut or shared.confirming \
+                or not shared.mic.acquire(blocking=False):
+            time.sleep(0.05)
+            continue
+        try:
+            raw = ears.record(wait_for_speech=0.6, max_len=3.5, tail=0.35, loud=STOP_LOUDNESS,
+                              cancel=lambda: shared.quit or shared.cut or shared.confirming
+                              or not (shared.busy or shared.speaking))
+        except Exception as e:
+            print(f"  (止める言葉の聞き取りでエラー: {e!r})")
+            raw = None
+            time.sleep(1)
+        finally:
+            shared.mic.release()
+        if not raw or shared.cut:
+            continue
+        heard = ears.transcribe(raw)
+        if heard and J.is_stop(heard, said=shared.reply):
+            shared.you = heard
+            shared.stop_talking()
 
 
 def weather_loop(shared):
@@ -635,12 +703,16 @@ HELP = [
     ("調べる", ["〇〇をググって", "東京駅に行きたい", "近くのコンビニ", "〇〇ってなに？", "コピーした文を要約して"]),
     ("遊びと家電", ["サイコロ / コイン", "じゃんけん / なぞなぞ", "ショートカットの〇〇を実行", "(家電はホームや SwitchBot)"]),
     ("二人", ["「アイリス、〜」で交代", "二人で〇〇について話して", "二人とも〇〇 (両方答える)", "球クリック / Tab で交代"]),
-    ("会話", ["何でも質問や相談", "英語に翻訳して", "リセット (会話を忘れる)", "おやすみ (終了)"]),
-    ("キー", ["H  この一覧", f"1〜{len(MENU)}  できること", "スペース 話す / Tab 相手", "F 全画面 / ESC 閉じる"]),
+    ("会話", ["何でも質問や相談", "話の途中で「ストップ」「終了」", "リセット (会話を忘れる)", "おやすみ (閉じる)", "拡張機能 (一覧)"]),
+    ("キー", ["H  一覧 (2回で拡張機能)", f"1〜{len(MENU)}  できること", "スペース 話す / Tab 相手", "F 全画面 / ESC 閉じる"]),
 ]
 if not TWO:
     HELP[9] = ("家電", ["ショートカットの〇〇を実行して", "Mac のショートカットで動かす", "(ホームや SwitchBot)", ""])
     HELP[8] = ("遊び", ["サイコロ振って", "コイン投げて", "じゃんけん", "なぞなぞ出して"])
+
+
+PLUGIN_HOWTO = ("自分で作る", ["見本は plugins の _tehon.py", "コピーして名前を変える", "名前が下線 (_) で始まると休み",
+                                 "起動しなおすと増える"])
 
 
 def hexagon(cx, cy, r):
@@ -852,31 +924,34 @@ def run_window(shared, fullscreen, brain_label, voice_labels):
             elif ev.type == pygame.KEYDOWN:
                 if ev.key == pygame.K_ESCAPE:
                     if shared.help:
-                        shared.help = False
+                        shared.help = 0
+                    elif shared.stop_talking():                # 話している途中なら、まず黙らせる
+                        pass
                     elif fullscreen:
                         fullscreen = False
                         screen = pygame.display.set_mode(size, flags)
                     else:
                         shared.quit = True
                 elif ev.key == pygame.K_h:
-                    shared.help = not shared.help
+                    shared.help = (shared.help + 1) % 3          # できること -> 拡張機能 -> 閉じる
                 elif ev.key == pygame.K_f:
                     fullscreen = not fullscreen
                     screen = pygame.display.set_mode((0, 0) if fullscreen else size,
                                                      pygame.FULLSCREEN if fullscreen else flags)
                 elif ev.key in (pygame.K_SPACE, pygame.K_RETURN):
-                    shared.help = False
-                    shared.push = True
+                    shared.help = 0
+                    if not shared.stop_talking():
+                        shared.push = True
                 elif ev.key == pygame.K_TAB and TWO:
                     shared.active = (shared.active + 1) % len(A)
                 elif pygame.K_1 <= ev.key <= pygame.K_9 and ev.key - pygame.K_0 <= len(MENU):
-                    shared.help = False
+                    shared.help = 0
                     shared.pick = ev.key - pygame.K_0
             elif ev.type == pygame.MOUSEMOTION:
                 hover = next((i for i, r in enumerate(menu_rects) if r.collidepoint(ev.pos)), None)
             elif ev.type == pygame.MOUSEBUTTONDOWN and ev.button == 1:
                 if shared.help:
-                    shared.help = False
+                    shared.help = 0
                     continue
                 hit = next((i for i, r in enumerate(menu_rects) if r.collidepoint(ev.pos)), None)
                 if hit is not None:
@@ -884,9 +959,12 @@ def run_window(shared, fullscreen, brain_label, voice_labels):
                 else:
                     near = [(math.dist(ev.pos, c), k) for k, (c, rr) in enumerate(orb_hits)
                             if math.dist(ev.pos, c) < rr * 2.3]
-                    if near:
-                        shared.active = min(near)[1]          # クリックした球の人が聞く
-                    shared.push = True
+                    if shared.stop_talking():                 # 話している途中なら黙らせる
+                        pass
+                    else:
+                        if near:
+                            shared.active = min(near)[1]      # クリックした球の人が聞く
+                        shared.push = True
             elif ev.type == pygame.VIDEORESIZE and not fullscreen:
                 size = (max(960, ev.w), max(640, ev.h))
                 screen = pygame.display.set_mode(size, flags)
@@ -994,8 +1072,8 @@ def run_window(shared, fullscreen, brain_label, voice_labels):
                 text(canvas, part, small + 1, (190, 215, 240), (r2.x + 14, yy))
                 yy += font(small + 1).get_linesize()
         yy = r3.y + 30
-        rows = [("頭脳", brain_label)] + ([(a["name"], v) for a, v in zip(A, voice_labels)] if TWO
-                                           else [("声", voice_labels[0])])
+        rows = [("頭脳", f"{brain_label}   拡張 {len(J.PLUGINS)}個")] + \
+            ([(a["name"], v) for a, v in zip(A, voice_labels)] if TWO else [("声", voice_labels[0])])
         for k, v in rows:
             text(canvas, f"{k}  {v}", small, (150, 185, 220), (r3.x + 14, yy))
             yy += font(small).get_linesize() + 2
@@ -1083,22 +1161,30 @@ def run_window(shared, fullscreen, brain_label, voice_labels):
             dim = pygame.Surface((w, h), pygame.SRCALPHA)
             dim.fill((2, 6, 16, 225))
             ablit(canvas, dim, (0, 0))
-            text(canvas, "できること一覧", max(22, unit // 26), (220, 240, 255), (w // 2, 30), "midtop")
-            text(canvas, "こう話しかけてください。H か ESC で閉じる", small + 1, (120, 170, 220), (w // 2, 30 + unit // 20), "midtop")
+            if shared.help == 2:
+                pages = [(p.NAME, p.HELP[:5]) for p in J.PLUGINS][:11] + [PLUGIN_HOWTO]
+                text(canvas, f"拡張機能 ({len(J.PLUGINS)}個)", max(22, unit // 26), (220, 240, 255), (w // 2, 30), "midtop")
+                text(canvas, "plugins フォルダに入れるだけで増えます。H か ESC で閉じる", small + 1,
+                     (120, 170, 220), (w // 2, 30 + unit // 20), "midtop")
+            else:
+                pages = HELP
+                text(canvas, "できること一覧", max(22, unit // 26), (220, 240, 255), (w // 2, 30), "midtop")
+                text(canvas, "こう話しかけてください。H でもう一度押すと拡張機能 / ESC で閉じる", small + 1,
+                     (120, 170, 220), (w // 2, 30 + unit // 20), "midtop")
             cols, rows = 4, 3
             gx, gy, gap = 40, 30 + unit // 20 + 40, 14
             cw = (w - 2 * gx - gap * (cols - 1)) // cols
             ch = (h - gy - 30 - gap * (rows - 1)) // rows
             layer.fill((0, 0, 0, 0))
             cards = []
-            for i in range(len(HELP)):
+            for i in range(len(pages)):
                 cr = pygame.Rect(gx + (i % cols) * (cw + gap), gy + (i // cols) * (ch + gap), cw, ch)
                 cards.append(cr)
                 panel(layer, cr, None, font(small), CYAN)
             ablit(canvas, layer, (0, 0))
             hs = max(16, unit // 36)
             es = max(13, unit // 46)
-            for cr, (title, examples) in zip(cards, HELP):
+            for cr, (title, examples) in zip(cards, pages):
                 text(canvas, title, hs, (120, 220, 255), (cr.x + 14, cr.y + 10))
                 yy = cr.y + 16 + font(hs).get_linesize()
                 for ex in examples:
@@ -1151,7 +1237,10 @@ def main():
     voice_labels = [voice.voice_name(a) for a in A]
     print(f"[{' & '.join(a['name'] for a in A)}] 頭脳: {brain_label} / 声: {' / '.join(voice_labels)}")
 
+    if getattr(voice, "missing", None):
+        shared.notice = f"{'、'.join(voice.missing)}の声がありません。Mac の設定で Otoya を入れてください (README)"
     J.start_prefetch()
+    J.load_plugins()                     # 拡張機能 (plugins フォルダ)
     threading.Thread(target=weather_loop, args=(shared,), daemon=True).start()
     if problem:
         print(problem)
@@ -1159,6 +1248,7 @@ def main():
         shared.notice = problem
     else:
         threading.Thread(target=worker, args=(shared, ears, brains, voice, hands, args.brain), daemon=True).start()
+        threading.Thread(target=barge_in_loop, args=(shared, ears), daemon=True).start()
 
     try:
         run_window(shared, args.fullscreen, brain_label, voice_labels)

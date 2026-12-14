@@ -13,7 +13,7 @@ jarvis.py
 
 声:
   - VOICEVOX アプリを開いていれば、その声 (四国めたん) で話す
-  - 開いていなければ、Mac に入っている声 (Kyoko) で話す
+  - 開いていなければ、Mac に入っている声で話す (ジャービスは男の声、アイリスは女の声)
 
 できること (言い方の例):
   「今何時？」「明日の天気は？」「今日のニュースを3つ教えて」
@@ -52,8 +52,8 @@ JMA_AREA = "130000"                # 気象庁の地域番号 (予備に使う)�
 MODEL = "claude-opus-5-5"
 EFFORT = "low"                     # 会話は速さ優先。じっくり考えさせたいときは "medium" や "high"
 VOICEVOX_URL = "http://127.0.0.1:50021"
-VOICEVOX_SPEAKER = 2               # 2 = 四国めたん (ノーマル)。VOICEVOX アプリの話者番号
-SAY_VOICE = "Kyoko"                # VOICEVOX がないときの Mac の声
+VOICEVOX_SPEAKER = 13              # 13 = 青山龍星 (ノーマル、落ち着いた男の声)。VOICEVOX アプリの話者番号
+SAY_VOICE = "Otoya"                # VOICEVOX がないときの Mac の声 (男の声)
 SAMPLE_RATE = 16000
 ALLOWED_SHORTCUTS = []             # ここに書いたショートカット名は確認なしで実行する
 MAX_MESSAGES = 60                  # 会話がこれより長くなったら、新しい会話にする
@@ -67,15 +67,20 @@ CODE_MODEL = None                  # Claude Code のモデル。None はいつ�
 # アシスタントたち (ウィンドウ版では二人並ぶ)。名前、呼び名、性格、声、色は自由に書きかえてよい。
 # 一人でいいときは、二人目の { } を消す。
 #   voicevox: VOICEVOX の話者番号 (2 四国めたん、3 ずんだもん、8 春日部つむぎ、13 青山龍星 など)
+#   voicevox_name: VOICEVOX の話者の名前 (番号がバージョンで変わっても、名前で探す)
 #   say: VOICEVOX がないときに使う Mac の声 (前から順に、Mac に入っているものを使う)
+#   speed: 話す速さ (1.0 がふつう)
 ASSISTANTS = [
     {"name": NAME, "wake": WAKE_WORDS, "color": (40, 120, 255),
-     "style": "落ち着いていて丁寧な、執事のような話し方をする。",
-     "voicevox": VOICEVOX_SPEAKER, "say": [SAY_VOICE]},
+     "style": "落ち着いていて丁寧な、男性の執事のような話し方をする。一人称は「私」。",
+     "voicevox": VOICEVOX_SPEAKER, "voicevox_name": "青山龍星", "speed": 1.05,
+     "say": [SAY_VOICE, "Hattori", "Reed", "Eddy", "Rocko", "Grandpa"]},
     {"name": "アイリス", "wake": ("アイリス", "あいりす", "アイリズ", "iris", "Iris"), "color": (255, 90, 190),
-     "style": "明るく元気で、親しみやすい話し方をする。ときどき軽い冗談も言う。",
-     "voicevox": 8, "say": ["Flo", "Shelley", "Sandy", "Kyoko"]},
+     "style": "明るく元気な女の子で、親しみやすい話し方をする。ときどき軽い冗談も言う。一人称は「私」。",
+     "voicevox": 8, "voicevox_name": "春日部つむぎ", "speed": 1.12,
+     "say": ["Kyoko", "O-ren", "Flo", "Shelley", "Sandy", "Grandma"]},
 ]
+
 
 def make_persona(name=NAME, style="", partner=None):
     text = f"""あなたは「{name}」という名前の、持ち主専用の AI アシスタントです。{style}
@@ -217,13 +222,15 @@ TOOLS = [
 # ------------------------------------------------------------------
 class Voice:
     """文を順番待ちに入れて話す。VOICEVOX のときは、今の文を話しながら次の文の声を作る。
-    who (ASSISTANTS の一人) を渡すと、その人の声で話す"""
+    who (ASSISTANTS の一人) を渡すと、その人の声で話す。stop() で話している途中でも止まる"""
 
     def __init__(self, mode="auto"):
         self.engine = "print"
         self.mac_voices = []
+        self.vv_ids = {}                       # VOICEVOX の話者の名前 -> 番号
         if mode in ("auto", "voicevox") and self._voicevox_ok():
             self.engine = "voicevox"
+            self._load_voicevox_names()
         elif mode in ("auto", "say") and IS_MAC and shutil.which("say"):
             self.engine = "say"
             try:
@@ -234,7 +241,14 @@ class Voice:
                         self.mac_voices.append(m.group(1).strip())
             except Exception:
                 pass
+        # Mac の声が見つからない人 (男の声の Otoya などは、Mac の設定から無料で入れられる)
+        self.missing = [a["name"] for a in ASSISTANTS if self.engine == "say" and self.say_args(a) == ["say"]]
+        if self.missing:
+            print(f"  ({'、'.join(self.missing)}の声が Mac に入っていません。システム設定 > アクセシビリティ > "
+                  f"読み上げコンテンツ > システムの声 > 声を管理 > 日本語 から Otoya などを入れてください)")
         self.pending = 0                       # まだ話し終わっていない文の数
+        self.gen = 0                           # stop() のたびに増える。古い文は話さない
+        self.proc = None                       # 今、音を出しているもの
         self.cond = threading.Condition()
         self.texts = queue.Queue()
         self.sounds = queue.Queue()
@@ -249,25 +263,38 @@ class Voice:
         except Exception:
             return False
 
+    def _load_voicevox_names(self):
+        try:
+            for sp in json.loads(urllib.request.urlopen(VOICEVOX_URL + "/speakers", timeout=3).read()):
+                styles = sp.get("styles") or []
+                normal = next((st for st in styles if st.get("name") in ("ノーマル", "ふつう")), styles[0] if styles else None)
+                if normal:
+                    self.vv_ids[sp.get("name", "")] = normal["id"]
+        except Exception as e:
+            print(f"  (VOICEVOX の話者一覧を読めませんでした: {e})")
+
+    def vv_speaker(self, who=None):
+        who = who or ASSISTANTS[0]
+        return self.vv_ids.get(who.get("voicevox_name", ""), who.get("voicevox", VOICEVOX_SPEAKER))
+
     def say_args(self, who=None):
         """Mac の say で、その人の声を出すための命令"""
         who = who or ASSISTANTS[0]
-        wants = who.get("say") or [SAY_VOICE]
-        for want in wants:
+        for want in who.get("say") or [SAY_VOICE]:
             for have in self.mac_voices:
                 if have == want or have.startswith(want + " ") or have.startswith(want + "("):
-                    args = ["say", "-v", have]
-                    if want == wants[-1] and len(wants) > 1:   # 予備の声しかないときは、速さで区別する
-                        args += ["-r", "215"]
-                    return args
+                    return ["say", "-v", have]
         return ["say"]
 
     def voice_name(self, who=None):
+        who = who or ASSISTANTS[0]
         if self.engine == "voicevox":
-            return f"VOICEVOX {(who or ASSISTANTS[0]).get('voicevox', VOICEVOX_SPEAKER)}番"
+            num = self.vv_speaker(who)
+            name = next((n for n, i in self.vv_ids.items() if i == num), "")
+            return f"VOICEVOX {name or str(num) + '番'}"
         if self.engine == "say":
             args = self.say_args(who)
-            return args[2] if len(args) > 2 else "Mac の声"
+            return re.sub(r"\s*\(.*$", "", args[2]) if len(args) > 2 else "Mac の声"
         return "なし"
 
     def say_async(self, text, who=None):
@@ -280,52 +307,85 @@ class Voice:
             return
         with self.cond:
             self.pending += 1
-        self.texts.put((text, who))
+            self.texts.put((text, who, self.gen))
 
     def wait(self):
-        """順番待ちの文を全部話し終わるまで待つ"""
+        """順番待ちの文を全部話し終わるまで待つ (止められたら、すぐ戻る)"""
         with self.cond:
-            while self.pending > 0:
-                self.cond.wait()
+            g = self.gen
+            while self.pending > 0 and self.gen == g:
+                self.cond.wait(0.2)
 
     def say(self, text, who=None):
         self.say_async(text, who)
         self.wait()
 
+    def stop(self):
+        """話している途中でも止める。順番待ちの文も捨てる"""
+        with self.cond:
+            self.gen += 1
+            self.cond.notify_all()
+        p = self.proc
+        if p and p.poll() is None:
+            try:
+                p.terminate()
+            except Exception:
+                pass
+
+    @property
+    def speaking(self):
+        return self.pending > 0
+
     def _make_loop(self):
         while True:
-            text, who = self.texts.get()
-            item = ("say", (self.say_args(who), text))
-            if self.engine == "voicevox":
+            text, who, g = self.texts.get()
+            if g != self.gen:
+                item = ("skip", None)
+            elif self.engine == "voicevox":
                 try:
-                    item = ("wav", self._voicevox(text, (who or ASSISTANTS[0]).get("voicevox", VOICEVOX_SPEAKER)))
+                    item = ("wav", self._voicevox(text, self.vv_speaker(who), (who or ASSISTANTS[0]).get("speed", 1.0)))
                 except Exception as e:
                     print(f"  (読み上げに失敗: {e})")
                     item = ("skip", None)
-            self.sounds.put(item)
+            else:
+                args = self.say_args(who)
+                speed = (who or ASSISTANTS[0]).get("speed", 1.0)
+                if speed != 1.0:
+                    args = args + ["-r", str(int(185 * speed))]
+                item = ("say", (args, text))
+            self.sounds.put((item, g))
 
     def _play_loop(self):
         while True:
-            kind, val = self.sounds.get()
+            (kind, val), g = self.sounds.get()
             try:
-                if kind == "wav":
-                    play_sound(val, wait=True)
+                if g != self.gen:                      # 止められた文は話さない
+                    if kind == "wav":
+                        os.remove(val)
+                elif kind == "wav":
+                    if IS_MAC and shutil.which("afplay"):
+                        self.proc = subprocess.Popen(["afplay", val])
+                        self.proc.wait()
                     os.remove(val)
                 elif kind == "say":
                     args, text = val
-                    subprocess.run(args + [text], check=False)
+                    self.proc = subprocess.Popen(args + [text])
+                    self.proc.wait()
             except Exception as e:
                 print(f"  (読み上げに失敗: {e})")
             finally:
+                self.proc = None
                 with self.cond:
                     self.pending -= 1
                     self.cond.notify_all()
 
-    def _voicevox(self, text, speaker=VOICEVOX_SPEAKER):
+    def _voicevox(self, text, speaker=VOICEVOX_SPEAKER, speed=1.0):
         q = urllib.parse.urlencode({"text": text, "speaker": speaker})
         req = urllib.request.Request(f"{VOICEVOX_URL}/audio_query?{q}", data=b"", method="POST")
-        query = urllib.request.urlopen(req, timeout=30).read()
-        req = urllib.request.Request(f"{VOICEVOX_URL}/synthesis?speaker={speaker}", data=query,
+        query = json.loads(urllib.request.urlopen(req, timeout=30).read())
+        query["speedScale"] = speed
+        req = urllib.request.Request(f"{VOICEVOX_URL}/synthesis?speaker={speaker}",
+                                     data=json.dumps(query).encode(),
                                      headers={"Content-Type": "application/json"}, method="POST")
         wav = urllib.request.urlopen(req, timeout=60).read()
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
@@ -372,32 +432,33 @@ class Ears:
         level = float(self.np.sqrt(self.np.mean(noise.astype(self.np.float32) ** 2)))
         self.threshold = max(350.0, level * 3.0)
 
-    def record(self, wait_for_speech=8.0, max_len=15.0, tail=0.6, level_cb=None, cancel=None):
+    def record(self, wait_for_speech=8.0, max_len=15.0, tail=0.6, level_cb=None, cancel=None, loud=1.0):
         """話し始めを待って録音し、黙ったら止める。何も話さなければ None
         level_cb: 声の大きさ (0..1) を受け取る関数 / cancel: True を返したら録音をやめる関数"""
         np = self.np
         if self.threshold is None:
             self.calibrate()
         block = int(SAMPLE_RATE * 0.03)
+        thr = self.threshold * loud                 # loud > 1 なら、大きな声だけ拾う (話している最中など)
         chunks, started, quiet, waited = [], False, 0.0, 0.0
         with self.sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16", blocksize=block) as stream:
             while True:
                 data, _ = stream.read(block)
                 rms = float(np.sqrt(np.mean(data.astype(np.float32) ** 2)))
                 if level_cb:
-                    level_cb(min(1.0, rms / (self.threshold * 6.0)))
+                    level_cb(min(1.0, rms / (thr * 6.0)))
                 if cancel and cancel():
                     return None
                 if not started:
                     chunks = (chunks + [data])[-10:]          # 話し始めの直前も少し残す
                     waited += 0.03
-                    if rms > self.threshold:
+                    if rms > thr:
                         started = True
                     elif wait_for_speech and waited > wait_for_speech:
                         return None
                     continue
                 chunks.append(data)
-                quiet = quiet + 0.03 if rms < self.threshold * 0.7 else 0.0
+                quiet = quiet + 0.03 if rms < thr * 0.7 else 0.0
                 if quiet > tail or len(chunks) * 0.03 > max_len:
                     break
         return np.concatenate(chunks).tobytes()
@@ -648,6 +709,7 @@ def _kanji_to_int(k):
 def _core(text):
     """言い方をそろえる: 「ねえ、〜してくれる？」「〜してください」-> 「〜して」"""
     t = _normalize(text).replace(" ", "").replace("　", "")
+    t = re.sub(r"^(ねえ|ねぇ|ねー|あのさ|あの|えっと|えーと|ちょっと|じゃあ|では|それじゃ|よし|おい)[、,]*", "", t)
     for a in ASSISTANTS:                                         # 前後の呼び名を外す
         for w in a["wake"]:
             t = re.sub(rf"^{re.escape(w)}(さん|くん|ちゃん)?[、,!！]*|[、,]*{re.escape(w)}(さん|くん|ちゃん)?$", "", t)
@@ -670,13 +732,27 @@ def is_quit(text):
                              r"もういい|exit|quit)(して|します|です|だ|にする|にして|しよう)?", _core(text), re.I))
 
 
+STOP_RE = re.compile(r"終了|ストップ|すとっぷ|止めて|とめて|止まって|やめて|辞めて|静かに|しずかに|黙って|だまって|"
+                     r"待って|まって|もういい|うるさい|中止|キャンセル|stop", re.I)
+
+
+def is_stop(text, said=""):
+    """話している最中に「終了」「ストップ」「止めて」と言われたか。
+    said (自分が話している言葉) に同じ言葉があるときは、自分の声を聞いただけなので数えない"""
+    for m in STOP_RE.finditer(_normalize(text)):
+        if m.group(0) not in said:
+            return True
+    return False
+
+
 def is_reset(text):
     return bool(re.fullmatch(r"(会話を)?(リセット|忘れて|最初から|新しい話|話を変えよう|話題を変えよう)(して|しよう)?.*?",
                              _core(text))) and len(_core(text)) <= 15
 
 
 def is_help(text):
-    return bool(re.search(r"何ができる|なにができる|できること|使い方|ヘルプ|機能|コマンド|何して(くれる|もらえる)", text))
+    return bool(re.search(r"何ができる|なにができる|できること|使い方|ヘルプ|(?<!拡張)機能|コマンド|何して(くれる|もらえる)", text)) \
+        and not is_plugin_help(text)
 
 
 def _alarm_seconds(t):
@@ -775,8 +851,113 @@ OPEN_VERBS = r"(開いて|開けて|ひらいて|開く|起動して|起動|立�
 QUIT_VERBS = r"(閉じて|とじて|終了して|終了|終わらせて|やめて|落として|切って|消して)"
 
 
+# ------------------------------------------------------------------
+# 拡張機能 (plugins フォルダの .py ファイル。入れるだけで、できることが増える)
+# ------------------------------------------------------------------
+PLUGIN_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "plugins")
+PLUGINS = []
+_plugins_loaded = False
+
+
+class PluginContext:
+    """拡張機能に渡す道具箱"""
+
+    def __init__(self, hands):
+        self.hands = hands
+        self.is_mac = IS_MAC
+        self.home_city = HOME_CITY
+
+    def run(self, tool, **args):
+        """ジャービスの手を使う (例: ctx.run("set_timer", seconds=60, label="1分たちました。"))"""
+        out, failed = self.hands.run(tool, args)
+        return out, failed
+
+    def fetch(self, url, timeout=4):
+        """Web から取ってくる (bytes)"""
+        return _fetch(url, timeout)
+
+    def fetch_json(self, url, timeout=4):
+        return json.loads(_fetch(url, timeout))
+
+    def shell(self, *cmd, timeout=5):
+        """Mac のコマンドを動かして、出力を返す"""
+        try:
+            return subprocess.run(list(cmd), capture_output=True, text=True, timeout=timeout).stdout.strip()
+        except Exception:
+            return ""
+
+    now = staticmethod(datetime.datetime.now)
+    number = staticmethod(lambda s: _kanji_to_int(s) if re.fullmatch(r"[一二三四五六七八九十百千万]+", s) else float(s))
+
+
+def load_plugins(folder=None, quiet=False):
+    """plugins フォルダの拡張機能を読みこむ。名前が _ で始まるファイルは使わない"""
+    global _plugins_loaded
+    import importlib.util
+    folder = folder or PLUGIN_DIR
+    PLUGINS.clear()
+    _plugins_loaded = True
+    if not os.path.isdir(folder):
+        return PLUGINS
+    for fn in sorted(os.listdir(folder)):
+        if not fn.endswith(".py") or fn.startswith(("_", ".")):
+            continue
+        try:
+            spec = importlib.util.spec_from_file_location("jarvis_plugin_" + fn[:-3], os.path.join(folder, fn))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            if not callable(getattr(mod, "handle", None)):
+                continue
+            mod.NAME = getattr(mod, "NAME", fn[:-3])
+            mod.HELP = list(getattr(mod, "HELP", []))
+            mod.FIRST = bool(getattr(mod, "FIRST", False))
+            PLUGINS.append(mod)
+        except Exception as e:
+            print(f"  (拡張機能 {fn} を読めませんでした: {e!r})")
+    if PLUGINS and not quiet:
+        print(f"  (拡張機能: {'、'.join(p.NAME for p in PLUGINS)})")
+    return PLUGINS
+
+
+def is_plugin_help(text):
+    return bool(re.search(r"拡張機能|プラグイン", text)) and not re.search(r"作って|作る|書いて", text)
+
+
+def plugin_list_spoken():
+    if not PLUGINS:
+        return "拡張機能は入っていません。plugins フォルダに入れると増えます。"
+    names = "、".join(p.NAME for p in PLUGINS)
+    return f"今入っている拡張機能は、{names}の{len(PLUGINS)}つです。"
+
+
+def plugin_answer(text, hands, first=False):
+    if not _plugins_loaded:
+        load_plugins()
+    t = _core(text)
+    ctx = PluginContext(hands)
+    for p in PLUGINS:
+        if p.FIRST != first:
+            continue
+        try:
+            out = p.handle(t, ctx)
+        except Exception as e:
+            print(f"  (拡張機能 {p.NAME} でエラー: {e!r})")
+            continue
+        if out:
+            return str(out)
+    return None
+
+
 def quick_answer(text, hands):
     """Claude に聞かずにすぐ答えられることは、ここで答える。答えられなければ None"""
+    if is_plugin_help(text):
+        if not _plugins_loaded:
+            load_plugins()
+        return plugin_list_spoken()
+    return plugin_answer(text, hands, first=True) or _builtin_answer(text, hands) or plugin_answer(text, hands)
+
+
+def _builtin_answer(text, hands):
     t = _core(text)
     if is_help(t):
         return HELP_SPOKEN
@@ -1150,7 +1331,7 @@ class Brain:
     def reset(self):
         self.messages = []
 
-    def ask(self, text, on_sentence=None):
+    def ask(self, text, on_sentence=None, cancel=None):
         if len(self.messages) > MAX_MESSAGES:
             self.reset()                                   # 長くなったら新しい会話に
         mark = len(self.messages)
@@ -1287,6 +1468,16 @@ class CodeBrain:
         self.stop()
         self.start()
 
+    def interrupt(self):
+        """答えを作っている途中の Claude Code を止める (残りは次の質問の前に読み捨てる)"""
+        try:
+            req = {"type": "control_request", "request_id": f"stop-{time.time():.0f}",
+                   "request": {"subtype": "interrupt"}}
+            self.proc.stdin.write(json.dumps(req) + "\n")
+            self.proc.stdin.flush()
+        except Exception:
+            pass
+
     def _error_text(self):
         try:
             self.err.seek(0)
@@ -1294,8 +1485,9 @@ class CodeBrain:
         except Exception:
             return ""
 
-    def ask(self, text, on_sentence=None):
-        """on_sentence を渡すと、答えの文ができるたびにそれを呼ぶ (すぐ話し始められる)"""
+    def ask(self, text, on_sentence=None, cancel=None):
+        """on_sentence を渡すと、答えの文ができるたびにそれを呼ぶ (すぐ話し始められる)。
+        cancel が True を返したら、答えの途中でもやめる"""
         if self.proc is None or self.proc.poll() is not None or self.turns >= self.MAX_TURNS:
             self.reset()
         try:                                           # 前の回の残りを読み捨てる
@@ -1326,9 +1518,14 @@ class CodeBrain:
         said, final = "", None
         deadline = time.time() + 240
         while final is None:
+            if cancel and cancel():                    # 止めてと言われた。Claude Code にも途中でやめてもらう
+                self.interrupt()
+                return ""
             try:
-                ev = self.events.get(timeout=max(0.1, deadline - time.time()))
+                ev = self.events.get(timeout=0.2)
             except queue.Empty:
+                if time.time() < deadline:
+                    continue
                 self.stop()
                 return "時間がかかりすぎたので止めました。もう一度お願いします。"
             if ev is None:
