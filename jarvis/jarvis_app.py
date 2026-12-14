@@ -323,9 +323,9 @@ def make_glow(size):
         t = i / c
         a = int(255 * (1 - t) ** 1.5)
         pygame.draw.circle(surf, (255, 255, 255, a), (c, c), i)
-    out = pygame.Surface((size, size))
+    out = pygame.Surface((size, size), 0, 24)          # 透明度なし (Mac で光が消えないように)
     out.fill((0, 0, 0))
-    out.blit(surf, (0, 0))
+    ablit(out, surf, (0, 0))
     return out
 
 
@@ -365,7 +365,7 @@ class Orb:
         # 外側の光 (加算で重ねて光らせる)
         gsize = int(radius * (3.2 + e * 1.2))
         g = pygame.transform.smoothscale(self.glow, (gsize, gsize))
-        tint = pygame.Surface((gsize, gsize))
+        tint = pygame.Surface((gsize, gsize), 0, 24)
         tint.fill(mix((0, 0, 0), col, 0.55 + e * 0.35))
         g.blit(tint, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
         screen.blit(g, (cx - gsize // 2, cy - gsize // 2), special_flags=pygame.BLEND_RGB_ADD)
@@ -404,7 +404,7 @@ class Orb:
             al = int(80 + 150 * (0.5 + 0.5 * math.sin(t * 2 + i)))
             pygame.draw.circle(layer, (*mix(col, (255, 255, 255), 0.6), al), (px, py), sz * (1 + e * 0.6))
 
-        screen.blit(layer, (0, 0))
+        ablit(screen, layer, (0, 0))
 
         # 球の本体 (外から中へ明るく)
         core_r = radius * (0.9 + e * 0.12)
@@ -414,13 +414,89 @@ class Orb:
             pygame.draw.circle(screen, mix(c, col, 0.25 * f), center, core_r * f)
 
 
+# ------------------------------------------------------------------
+# 半透明の重ね方。Mac によっては、ふつうの重ね方だと半透明が塗りつぶしになるので、
+# 起動したときに小さな絵で試して、正しく重なる方法を選ぶ
+# ------------------------------------------------------------------
+BLIT_MODE = 0
+
+
+def ablit(dst, src, pos, mode=None):
+    """半透明の絵 src を dst に重ねる"""
+    mode = BLIT_MODE if mode is None else mode
+    if mode == "numpy":
+        _numpy_blit(dst, src, pos)
+    else:
+        dst.blit(src, pos, special_flags=mode)
+
+
+def _numpy_blit(dst, src, pos):
+    """最後の手段: 色の混ぜ方を自分で計算する (少し重いが確実)"""
+    import numpy as np
+    box = src.get_bounding_rect()                         # 透明でないところだけ計算する
+    if box.width == 0 or box.height == 0:
+        return
+    x, y = int(pos[0]) + box.x, int(pos[1]) + box.y
+    dw, dh = dst.get_size()
+    x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + box.width, dw), min(y + box.height, dh)
+    if x0 >= x1 or y0 >= y1:
+        return
+    sx, sy = box.x + x0 - x, box.y + y0 - y
+    a = pygame.surfarray.pixels_alpha(src)[sx:sx + x1 - x0, sy:sy + y1 - y0].astype(np.uint16)[..., None]
+    rgb = pygame.surfarray.pixels3d(src)[sx:sx + x1 - x0, sy:sy + y1 - y0].astype(np.uint16)
+    out = pygame.surfarray.pixels3d(dst)
+    region = out[x0:x1, y0:y1].astype(np.uint16)
+    out[x0:x1, y0:y1] = ((rgb * a + region * (255 - a) + 127) // 255).astype(np.uint8)
+    del out
+
+
+def _blend_ok(mode, fonts):
+    """半透明の四角と、いろいろな大きさの文字を重ねて、計算どおりの色になるか確かめる"""
+    import numpy as np
+    try:
+        tests = []
+        sq = pygame.Surface((97, 23), pygame.SRCALPHA)
+        sq.fill((255, 255, 255, 64))
+        pygame.draw.line(sq, (255, 0, 0, 0), (0, 11), (96, 11))         # 完全に透明な線
+        tests.append(sq)
+        for font in fonts:
+            tests.append(font.render("「ジャービス」と呼ぶ 12:34", True, (255, 240, 200)))
+        for src in tests:
+            dst = pygame.Surface(src.get_size(), 0, 24)
+            dst.fill((0, 0, 128))
+            ablit(dst, src, (0, 0), mode)
+            a = pygame.surfarray.array_alpha(src).astype(np.float32)[..., None] / 255.0
+            want = pygame.surfarray.array3d(src).astype(np.float32) * a + np.array([0, 0, 128], np.float32) * (1 - a)
+            got = pygame.surfarray.array3d(dst).astype(np.float32)
+            if float(np.abs(got - want).mean()) > 6.0:
+                return False
+        return True
+    except Exception as e:
+        print(f"  (重ね方の確認でエラー: {e!r})")
+        return False
+
+
+def choose_blit_mode(fonts):
+    global BLIT_MODE
+    modes = [("ふつう", 0)]
+    if hasattr(pygame, "BLEND_ALPHA_SDL2"):
+        modes.append(("SDL", pygame.BLEND_ALPHA_SDL2))
+    modes.append(("自分で計算", "numpy"))
+    for name, mode in modes:
+        if _blend_ok(mode, fonts):
+            BLIT_MODE = mode
+            return name
+    BLIT_MODE = 0
+    return "どれもうまくいかない"
+
+
 CYAN = (60, 200, 255)
 
 
 def make_backdrop(size):
     """動かない背景: 暗い青のグラデーション、点の格子、四隅の枠"""
     w, h = size
-    bg = pygame.Surface(size)
+    bg = pygame.Surface(size, 0, 24)
     for y in range(0, h, 4):
         f = y / h
         c = mix((3, 6, 16), (8, 18, 40), 1 - abs(f - 0.42) * 2.2)
@@ -429,7 +505,7 @@ def make_backdrop(size):
     for y in range(18, h, 30):
         for x in range(18, w, 30):
             pygame.draw.circle(dots, (70, 130, 200, 34), (x, y), 1)
-    bg.blit(dots, (0, 0))
+    ablit(bg, dots, (0, 0))
     L, m = 34, 12
     for cx, cy, dx, dy in ((m, m, 1, 1), (w - m, m, -1, 1), (m, h - m, 1, -1), (w - m, h - m, -1, -1)):
         pygame.draw.line(bg, (50, 120, 180), (cx, cy), (cx + L * dx, cy), 2)
@@ -474,13 +550,12 @@ def draw_hud_ring(layer, center, radius, t, col):
     pygame.draw.line(layer, (*col, 60), center, (cx + math.cos(a) * r1, cy + math.sin(a) * r1), 1)
 
 
-def panel(layer, rect, title, font, col, glow=0.0):
+def panel(layer, rect, title, font, col, glow=0.0, titles=None):
     pygame.draw.rect(layer, (10, 24, 48, 170), rect, border_radius=8)
     pygame.draw.rect(layer, (*mix(col, (255, 255, 255), glow * 0.5), int(90 + 140 * glow)), rect, 1, border_radius=8)
     pygame.draw.line(layer, (*col, 200), (rect.x + 10, rect.y), (rect.x + 46, rect.y), 3)
-    if title:
-        img = font.render(title, True, mix(col, (255, 255, 255), 0.3))
-        layer.blit(img, (rect.x + 12, rect.y + 8))
+    if title and titles is not None:
+        titles.append((font.render(title, True, mix(col, (255, 255, 255), 0.3)), (rect.x + 12, rect.y + 8)))
 
 
 def run_window(shared, fullscreen, brain_label, voice_label):
@@ -491,7 +566,6 @@ def run_window(shared, fullscreen, brain_label, voice_label):
     screen = pygame.display.set_mode((0, 0) if fullscreen else size,
                                      pygame.FULLSCREEN if fullscreen else flags)
     clock = pygame.time.Clock()
-    orb = Orb()
     fonts = {}
     backdrop = None
     menu_rects = []
@@ -505,8 +579,20 @@ def run_window(shared, fullscreen, brain_label, voice_label):
     def text(surf, s, px, color, pos, anchor="topleft"):
         img = font(px).render(s, True, color)
         r = img.get_rect(**{anchor: pos})
-        surf.blit(img, r)
+        ablit(surf, img, r)
         return r
+
+    titles = []
+
+    def flush_titles():
+        for img, pos in titles:
+            ablit(canvas, img, pos)
+        titles.clear()
+
+    mode = choose_blit_mode([font(px) for px in (13, 16, 23, 31)])
+    orb = Orb()                      # 重ね方を決めてから光を作る
+    print(f"  (画面: pygame {pygame.version.ver} / SDL {'.'.join(map(str, pygame.get_sdl_version()))} / "
+          f"{screen.get_bitsize()} ビット / 透明度 {'あり' if screen.get_masks()[3] else 'なし'} / 重ね方 {mode})")
 
     t0 = time.time()
     drew_error = False
@@ -545,6 +631,7 @@ def run_window(shared, fullscreen, brain_label, voice_label):
         w, h = screen.get_size()
         if backdrop is None or backdrop.get_size() != (w, h):
             backdrop = make_backdrop((w, h))
+            canvas = pygame.Surface((w, h), 0, 24)      # ここに全部描いてから、最後に画面へ写す
             layer = pygame.Surface((w, h), pygame.SRCALPHA)
         unit = min(w, h)
         t = time.time() - t0
@@ -555,17 +642,18 @@ def run_window(shared, fullscreen, brain_label, voice_label):
         center = (w // 2, int(h * 0.38))
         radius = int(unit * 0.12)
 
-        screen.blit(backdrop, (0, 0))
+        canvas.blit(backdrop, (0, 0))
         layer.fill((0, 0, 0, 0))
         draw_floor(layer, w, h, t, (40, 120, 220))
         draw_hud_ring(layer, center, radius, t, col)
         y = (t * 0.16 % 1.0) * h                                   # 上から下へ走る光の線
         for i in range(10):
             pygame.draw.line(layer, (120, 200, 255, max(0, 26 - i * 3)), (0, y - i * 2), (w, y - i * 2), 1)
-        screen.blit(layer, (0, 0))
+        ablit(canvas, layer, (0, 0))
+        flush_titles()
 
         try:
-            orb.draw(screen, center, radius, state, shared.level, t, dt)
+            orb.draw(canvas, center, radius, state, shared.level, t, dt)
         except Exception as e:                 # 絵がうまく描けなくても、ジャービスは止めない
             if not drew_error:
                 print(f"  (球の描画でエラー: {e!r})")
@@ -578,36 +666,38 @@ def run_window(shared, fullscreen, brain_label, voice_label):
         small = max(12, unit // 58)
         now = datetime.datetime.now()
         r = pygame.Rect(x0, y0, pw, int(h * 0.19))
-        panel(layer, r, "TIME", font(small), CYAN)
-        screen.blit(layer, (0, 0))
+        panel(layer, r, "TIME", font(small), CYAN, titles=titles)
+        ablit(canvas, layer, (0, 0))
+        flush_titles()
         layer.fill((0, 0, 0, 0))
-        big = text(screen, now.strftime("%H:%M"), max(30, unit // 13), (225, 240, 255), (r.x + 14, r.y + 26))
-        text(screen, now.strftime(":%S"), max(16, unit // 30), (110, 170, 220), (big.right + 4, big.y + 6))
-        text(screen, f"{now.year}年{now.month}月{now.day}日 {'月火水木金土日'[now.weekday()]}曜日",
+        big = text(canvas, now.strftime("%H:%M"), max(30, unit // 13), (225, 240, 255), (r.x + 14, r.y + 26))
+        text(canvas, now.strftime(":%S"), max(16, unit // 30), (110, 170, 220), (big.right + 4, big.y + 6))
+        text(canvas, f"{now.year}年{now.month}月{now.day}日 {'月火水木金土日'[now.weekday()]}曜日",
              small + 1, (140, 180, 220), (r.x + 14, big.bottom + 8))
 
         r2 = pygame.Rect(x0, r.bottom + 14, pw, int(h * 0.17))
-        panel(layer, r2, "WEATHER", font(small), CYAN)
+        panel(layer, r2, "WEATHER", font(small), CYAN, titles=titles)
         r3 = pygame.Rect(x0, r2.bottom + 14, pw, int(h * 0.16))
-        panel(layer, r3, "SYSTEM", font(small), CYAN)
-        screen.blit(layer, (0, 0))
+        panel(layer, r3, "SYSTEM", font(small), CYAN, titles=titles)
+        ablit(canvas, layer, (0, 0))
+        flush_titles()
         layer.fill((0, 0, 0, 0))
         yy = r2.y + 30
         for line in (shared.weather or "天気を取得しています").split("\n"):
             for part in wrap(font(small + 1), line, pw - 28, 3):
-                text(screen, part, small + 1, (190, 215, 240), (r2.x + 14, yy))
+                text(canvas, part, small + 1, (190, 215, 240), (r2.x + 14, yy))
                 yy += font(small + 1).get_linesize()
         yy = r3.y + 30
         for k, v in (("頭脳", brain_label), ("声", voice_label)):
-            text(screen, f"{k}  {v}", small, (150, 185, 220), (r3.x + 14, yy))
+            text(canvas, f"{k}  {v}", small, (150, 185, 220), (r3.x + 14, yy))
             yy += font(small).get_linesize() + 2
-        text(screen, "マイク", small, (150, 185, 220), (r3.x + 14, yy + 2))
+        text(canvas, "マイク", small, (150, 185, 220), (r3.x + 14, yy + 2))
         bar = pygame.Rect(r3.x + 70, yy + 6, pw - 90, 8)
-        pygame.draw.rect(screen, (20, 45, 80), bar, border_radius=4)
+        pygame.draw.rect(canvas, (20, 45, 80), bar, border_radius=4)
         fill = bar.copy()
         fill.width = int(bar.width * min(1.0, shared.level * 1.5))
         if fill.width > 0:
-            pygame.draw.rect(screen, mix(CYAN, (255, 255, 255), shared.level), fill, border_radius=4)
+            pygame.draw.rect(canvas, mix(CYAN, (255, 255, 255), shared.level), fill, border_radius=4)
 
         # ---- 右: できること
         mw = int(w * 0.24)
@@ -622,22 +712,23 @@ def run_window(shared, fullscreen, brain_label, voice_label):
             menu_rects.append(rr)
             glow = 1.0 if hover == i else 0.0
             panel(layer, rr, None, font(small), CYAN, glow)
-        screen.blit(layer, (0, 0))
-        text(screen, "できること   番号を言うか、数字キー", small + 1, (170, 215, 255), (head.x + 14, head.centery), "midleft")
+        ablit(canvas, layer, (0, 0))
+        flush_titles()
+        text(canvas, "できること   番号を言うか、数字キー", small + 1, (170, 215, 255), (head.x + 14, head.centery), "midleft")
         for i, (title, sub, _) in enumerate(MENU):
             rr = menu_rects[i]
             box = pygame.Rect(rr.x + 12, rr.y + (rr.height - 38) // 2, 38, 38)
-            pygame.draw.rect(screen, (14, 40, 76), box, border_radius=6)
-            pygame.draw.rect(screen, mix(CYAN, (255, 255, 255), 0.4 if hover == i else 0.0), box, 2, border_radius=6)
-            text(screen, str(i + 1), max(18, unit // 34), (230, 245, 255), box.center, "center")
-            text(screen, title, max(15, unit // 44), (230, 240, 255), (box.right + 12, rr.y + rr.height * 0.18))
-            text(screen, sub, small, (120, 160, 200), (box.right + 12, rr.y + rr.height * 0.58))
+            pygame.draw.rect(canvas, (14, 40, 76), box, border_radius=6)
+            pygame.draw.rect(canvas, mix(CYAN, (255, 255, 255), 0.4 if hover == i else 0.0), box, 2, border_radius=6)
+            text(canvas, str(i + 1), max(18, unit // 34), (230, 245, 255), box.center, "center")
+            text(canvas, title, max(15, unit // 44), (230, 240, 255), (box.right + 12, rr.y + rr.height * 0.18))
+            text(canvas, sub, small, (120, 160, 200), (box.right + 12, rr.y + rr.height * 0.58))
 
         # ---- 真ん中の下: 状態と字幕
         label = STATES[state][1]
         if state == "listening" and shared.follow_until > time.time():
             label = "聞いています (続けてどうぞ)"
-        text(screen, label, max(16, unit // 34), mix(STATES[state][0], (255, 255, 255), 0.55),
+        text(canvas, label, max(16, unit // 34), mix(STATES[state][0], (255, 255, 255), 0.55),
              (w // 2, int(center[1] + radius * 2.45)), "center")
         y = int(center[1] + radius * 2.75)
         fs = font(max(15, unit // 40))
@@ -645,21 +736,24 @@ def run_window(shared, fullscreen, brain_label, voice_label):
         tw = w - 2 * (max(pw, mw) + 60)
         if shared.you:
             for line in wrap(fs, "あなた: " + shared.you, tw, 2):
-                text(screen, line, max(15, unit // 40), (150, 170, 200), (w // 2, y), "midtop")
+                text(canvas, line, max(15, unit // 40), (150, 170, 200), (w // 2, y), "midtop")
                 y += lh
             y += lh // 3
         if shared.reply:
             room = max(1, (h - y - lh * 2) // lh)
             for line in wrap(fs, shared.reply, tw, min(6, room)):
                 img = fs.render(line, True, (240, 245, 255))
-                screen.blit(img, img.get_rect(midtop=(w // 2, y)))
+                ablit(canvas, img, img.get_rect(midtop=(w // 2, y)))
                 y += lh
         if shared.notice:
-            text(screen, shared.notice, max(15, unit // 40), (255, 130, 140), (w // 2, min(y + lh // 2, h - lh * 2 - 6)), "midtop")
+            text(canvas, shared.notice, max(15, unit // 40), (255, 130, 140), (w // 2, min(y + lh // 2, h - lh * 2 - 6)), "midtop")
 
         hint = f"「{J.NAME}」と呼ぶ / 手をパンパン / クリックかスペースで話す     F 全画面   ESC 終了"
-        text(screen, hint, max(12, unit // 60), (80, 110, 150), (w // 2, h - 14), "midbottom")
+        text(canvas, hint, max(12, unit // 60), (80, 110, 150), (w // 2, h - 14), "midbottom")
 
+        # Mac の画面は透明度も持っているので、写したあと全部を「不透明」にそろえる
+        screen.blit(canvas, (0, 0))
+        screen.fill((0, 0, 0, 255), special_flags=pygame.BLEND_RGBA_MAX)
         pygame.display.flip()
     pygame.quit()
 
