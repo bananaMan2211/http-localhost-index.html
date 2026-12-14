@@ -21,7 +21,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from scipy.signal import butter, lfilter
 
 W, H, FPS, DUR = 720, 1280, 30, 24.0
-NF = int(FPS * DUR)
+HOOK = 1.0  # 冒頭で完成後の姿を先に見せる秒数(つかみ)
+NF = int(FPS * (DUR + HOOK))
 HZ = 1000  # 水平線(海の上端)
 FONT_PATH = "/usr/share/fonts/opentype/ipafont-gothic/ipag.ttf"
 
@@ -837,15 +838,31 @@ def overlay_text(img, t, st, mix):
         bw = d.textlength(s, font=FONT_DAY) + 36
         d.rounded_rectangle((24, 28, 24 + bw, 84), radius=14, fill=(0, 0, 0, int(115 * da)))
         d.text((42, 56), s, font=FONT_DAY, fill=(255, 255, 255, int(255 * da)), anchor="lm")
-    ea = sstep(22.0, 22.6, t)
+    ea = sstep(21.4, 21.9, t)
     if ea > 0:
         shadow((W / 2, 1160), "180日目、完成。", FONT_END, ea)
     img.alpha_composite(ov)
     return img.convert("RGB")
 
 
+def render_hook(tg):
+    """最初の1秒: 完成した夜の塔を先に見せて「180日後、こうなる。」"""
+    img = render_exterior(timeline(19.3 + tg)).convert("RGBA")
+    ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    a = sstep(0.0, 0.25, tg)
+    for dx, dy in ((2, 3), (0, 3), (3, 1)):
+        d.text((W / 2 + dx, 1150 + dy), "180日後、こうなる。", font=FONT_END, fill=(0, 0, 0, int(140 * a)), anchor="mm")
+    d.text((W / 2, 1150), "180日後、こうなる。", font=FONT_END, fill=(255, 255, 255, int(255 * a)), anchor="mm")
+    img.alpha_composite(ov)
+    return img.convert("RGB")
+
+
 def render_frame(i):
-    t = i / FPS
+    tg = i / FPS
+    if tg < HOOK:
+        return render_hook(tg)
+    t = tg - HOOK
     st = timeline(t)
     mix = sstep(T_OUT, T_IN, t)
     if mix <= 0:
@@ -855,7 +872,7 @@ def render_frame(i):
     else:
         img = Image.blend(render_exterior(st), render_interior(t), mix)
     img = overlay_text(img, t, st, mix)
-    fade = sstep(0.0, 0.5, t) * (1 - sstep(DUR - 0.7, DUR, t))
+    fade = 1 - sstep(DUR - 0.7, DUR, t)
     if fade < 0.999:
         img = Image.eval(img, lambda v: int(v * fade))
     return img
@@ -868,8 +885,9 @@ def render_bytes(i):
 # ---------------------------------------------------------------- 音
 def make_audio(path):
     sr = 44100
-    n = int(sr * DUR)
-    tt = np.arange(n) / sr
+    n = int(sr * (DUR + HOOK))
+    tg = np.arange(n) / sr
+    tt = tg - HOOK  # 本編の時間(冒頭のつかみの分だけずらす)
     g = np.random.default_rng(3)
 
     def lp(x, f):
@@ -897,7 +915,7 @@ def make_audio(path):
     taps = np.zeros((n, 2))
     t0 = T_INTRO + 0.3
     while t0 < T_BUILD_END - 0.5:
-        k = int(t0 * sr)
+        k = int((t0 + HOOK) * sr)
         m = int(0.09 * sr)
         if k + m < n:
             tl = np.arange(m) / sr
@@ -925,7 +943,7 @@ def make_audio(path):
     crack = np.zeros((n, 2))
     t0 = T_OUT
     while t0 < DUR:
-        k = int(t0 * sr)
+        k = int((t0 + HOOK) * sr)
         m = int(0.006 * sr)
         if k + m < n:
             s = g.standard_normal(m) * np.exp(-np.arange(m) / (0.0015 * sr)) * g.uniform(0.05, 0.3)
@@ -936,7 +954,7 @@ def make_audio(path):
     crack *= env(T_OUT, T_IN, 99, 100)[:, None]
 
     mix = waves * 0.42 + taps + pad + crack * 1.6
-    mix *= env(0, 0.8, DUR - 1.2, DUR)[:, None]
+    mix *= (np.clip(tg / 0.15, 0, 1) * np.clip((DUR - tt) / 1.2, 0, 1))[:, None]
     mix = mix / np.abs(mix).max() * 0.88
     data = (mix * 32767).astype(np.int16)
     with wave.open(path, "wb") as wf:
