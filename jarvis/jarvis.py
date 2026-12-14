@@ -28,6 +28,7 @@ import datetime
 import json
 import os
 import platform
+import queue
 import re
 import shutil
 import subprocess
@@ -44,6 +45,8 @@ import urllib.request
 NAME = "ジャービス"
 WAKE_WORDS = ("ジャービス", "じゃーびす", "ジャービズ", "jarvis", "Jarvis")
 HOME_CITY = "東京"                 # 天気などを調べるときの場所
+HOME_LAT, HOME_LON = 35.6895, 139.6917   # その場所の緯度と経度 (天気予報に使う)
+JMA_AREA = "130000"                # 気象庁の地域番号 (予備に使う)。東京 130000、大阪 270000、愛知 230000、福岡 400000
 MODEL = "claude-opus-5-5"
 EFFORT = "low"                     # 会話は速さ優先。じっくり考えさせたいときは "medium" や "high"
 VOICEVOX_URL = "http://127.0.0.1:50021"
@@ -82,6 +85,8 @@ CODE_SYSTEM = PERSONA + f"""
 あなたは音声アシスタントとして呼ばれています。コードやファイルの作業はしません。
 - 毎回のメッセージの最初に、今の日付と時刻が (今は ...) の形で書いてあります
 - 天気、ニュース、調べものは WebSearch を使う。場所の指定がなければ{HOME_CITY}
+- メッセージに (参考情報 ...) があるときは、WebSearch を使わずにそれで答える (速く答えるため)
+- 最初の一文で、聞かれたことの答えを言う
 - 持ち主の Mac を操作するときは、答えの文の最後に次の合図を書くと、ジャービスがその操作をします。合図は読み上げられません
   [[open_url: https://...]]          Web ページを開く (YouTube や地図の検索結果も)
   [[open_app: アプリ名]]              Mac のアプリを起動する (英語名。例: Safari, Spotify, Calendar)
@@ -172,8 +177,9 @@ TOOLS = [
 # 声で話す
 # ------------------------------------------------------------------
 class Voice:
+    """文を順番待ちに入れて話す。VOICEVOX のときは、今の文を話しながら次の文の声を作る"""
+
     def __init__(self, mode="auto"):
-        self.lock = threading.Lock()
         self.engine = "print"
         if mode in ("auto", "voicevox") and self._voicevox_ok():
             self.engine = "voicevox"
@@ -186,6 +192,12 @@ class Voice:
                     self.say_args = ["say", "-v", SAY_VOICE]
             except Exception:
                 pass
+        self.pending = 0                       # まだ話し終わっていない文の数
+        self.cond = threading.Condition()
+        self.texts = queue.Queue()
+        self.sounds = queue.Queue()
+        threading.Thread(target=self._make_loop, daemon=True).start()
+        threading.Thread(target=self._play_loop, daemon=True).start()
 
     @staticmethod
     def _voicevox_ok():
@@ -195,19 +207,55 @@ class Voice:
         except Exception:
             return False
 
-    def say(self, text):
-        print(f"\033[36m{NAME}:\033[0m {text}", flush=True)
+    def say_async(self, text):
+        """話す順番待ちに入れて、すぐ戻る"""
         text = clean_for_speech(text)
         if not text:
             return
-        with self.lock:
+        print(f"\033[36m{NAME}:\033[0m {text}", flush=True)
+        if self.engine == "print":
+            return
+        with self.cond:
+            self.pending += 1
+        self.texts.put(text)
+
+    def wait(self):
+        """順番待ちの文を全部話し終わるまで待つ"""
+        with self.cond:
+            while self.pending > 0:
+                self.cond.wait()
+
+    def say(self, text):
+        self.say_async(text)
+        self.wait()
+
+    def _make_loop(self):
+        while True:
+            text = self.texts.get()
+            item = ("say", text)
+            if self.engine == "voicevox":
+                try:
+                    item = ("wav", self._voicevox(text))
+                except Exception as e:
+                    print(f"  (読み上げに失敗: {e})")
+                    item = ("skip", None)
+            self.sounds.put(item)
+
+    def _play_loop(self):
+        while True:
+            kind, val = self.sounds.get()
             try:
-                if self.engine == "voicevox":
-                    self._voicevox(text)
-                elif self.engine == "say":
-                    subprocess.run(self.say_args + [text], check=False)
+                if kind == "wav":
+                    play_sound(val, wait=True)
+                    os.remove(val)
+                elif kind == "say":
+                    subprocess.run(self.say_args + [val], check=False)
             except Exception as e:
                 print(f"  (読み上げに失敗: {e})")
+            finally:
+                with self.cond:
+                    self.pending -= 1
+                    self.cond.notify_all()
 
     def _voicevox(self, text):
         q = urllib.parse.urlencode({"text": text, "speaker": VOICEVOX_SPEAKER})
@@ -218,11 +266,7 @@ class Voice:
         wav = urllib.request.urlopen(req, timeout=60).read()
         with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
             f.write(wav)
-            path = f.name
-        try:
-            play_sound(path, wait=True)
-        finally:
-            os.remove(path)
+            return f.name
 
 
 def clean_for_speech(text):
@@ -264,7 +308,7 @@ class Ears:
         level = float(self.np.sqrt(self.np.mean(noise.astype(self.np.float32) ** 2)))
         self.threshold = max(350.0, level * 3.0)
 
-    def record(self, wait_for_speech=8.0, max_len=15.0, tail=0.9, level_cb=None, cancel=None):
+    def record(self, wait_for_speech=8.0, max_len=15.0, tail=0.7, level_cb=None, cancel=None):
         """話し始めを待って録音し、黙ったら止める。何も話さなければ None
         level_cb: 声の大きさ (0..1) を受け取る関数 / cancel: True を返したら録音をやめる関数"""
         np = self.np
@@ -302,6 +346,282 @@ class Ears:
         except self.sr.RequestError as e:
             print(f"  (音声認識につながりません: {e})")
             return ""
+
+
+# ------------------------------------------------------------------
+# 天気とニュース (Web 検索より速くて正確なので、直接取ってくる)
+# ------------------------------------------------------------------
+WEATHER_WORDS = {0: "快晴", 1: "晴れ", 2: "晴れ時々くもり", 3: "くもり", 45: "霧", 48: "霧",
+                 51: "霧雨", 53: "霧雨", 55: "強い霧雨", 56: "冷たい霧雨", 57: "冷たい霧雨",
+                 61: "小雨", 63: "雨", 65: "強い雨", 66: "冷たい雨", 67: "冷たい雨",
+                 71: "小雪", 73: "雪", 75: "大雪", 77: "雪", 80: "にわか雨", 81: "にわか雨",
+                 82: "激しいにわか雨", 85: "にわか雪", 86: "強いにわか雪",
+                 95: "雷雨", 96: "ひょうを伴う雷雨", 99: "ひょうを伴う雷雨"}
+DAY_NAMES = ("今日", "明日", "明後日")
+_cache = {}
+
+
+def _fetch(url, timeout=4):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (jarvis voice assistant)"})
+    return urllib.request.urlopen(req, timeout=timeout).read()
+
+
+def _cached(key, ttl, fn):
+    hit = _cache.get(key)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    try:
+        val = fn()
+    except Exception as e:
+        print(f"  ({key} を取れませんでした: {e})")
+        old = hit[1] if hit else None
+        _cache[key] = (time.time() - ttl + 60, old)       # 1 分間は聞き直さない
+        return old
+    _cache[key] = (time.time(), val)
+    return val
+
+
+def weather():
+    """Open-Meteo (無料、キー不要) から3日分の天気。取れなければ None"""
+    def get():
+        q = urllib.parse.urlencode({
+            "latitude": HOME_LAT, "longitude": HOME_LON, "timezone": "Asia/Tokyo", "forecast_days": 3,
+            "current": "temperature_2m,weather_code",
+            "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"})
+        return json.loads(_fetch("https://api.open-meteo.com/v1/forecast?" + q))
+    return _cached("天気", 600, get)
+
+
+def weather_day(i):
+    """i = 0 今日, 1 明日, 2 明後日 の天気を、読み上げる文にする"""
+    w = weather()
+    if not w:
+        return jma_day(i)
+    d = w["daily"]
+    rain = d["precipitation_probability_max"][i]
+    text = (f"{DAY_NAMES[i]}の{HOME_CITY}は{WEATHER_WORDS.get(d['weather_code'][i], '不明')}、"
+            f"最高{round(d['temperature_2m_max'][i])}度、最低{round(d['temperature_2m_min'][i])}度")
+    if rain is not None:
+        text += f"、雨の確率は{rain}パーセント"
+    return text + "です。"
+
+
+def jma_day(i):
+    """Open-Meteo が使えないときの予備: 気象庁の予報"""
+    d = _cached("気象庁の天気", 600, lambda: json.loads(
+        _fetch(f"https://www.jma.go.jp/bosai/forecast/data/forecast/{JMA_AREA}.json")))
+    if not d:
+        return None
+    try:
+        day = (datetime.date.today() + datetime.timedelta(days=i)).isoformat()
+        short = d[0]["timeSeries"]
+        sky = None
+        for k, when in enumerate(short[0]["timeDefines"]):
+            if when.startswith(day):
+                sky = re.sub(r"\s+", " ", short[0]["areas"][0]["weathers"][k]).strip()
+        if not sky:
+            return None
+        pops = [int(v) for when, v in zip(short[1]["timeDefines"], short[1]["areas"][0]["pops"])
+                if when.startswith(day) and v.isdigit()]
+        hi = lo = None
+        week = d[1]["timeSeries"][1]
+        for k, when in enumerate(week["timeDefines"]):
+            if when.startswith(day):
+                hi = week["areas"][0]["tempsMax"][k] or None
+                lo = week["areas"][0]["tempsMin"][k] or None
+        if hi is None and len(short) > 2:
+            temps = [v for when, v in zip(short[2]["timeDefines"], short[2]["areas"][0]["temps"]) if when.startswith(day)]
+            if len(temps) == 2:
+                lo, hi = temps
+            elif temps:
+                hi = temps[-1]
+        text = f"{DAY_NAMES[i]}の{HOME_CITY}は{sky}"
+        if hi:
+            text += f"、最高{hi}度"
+        if lo:
+            text += f"、最低{lo}度"
+        if pops:
+            text += f"、雨の確率は{max(pops)}パーセント"
+        return text + "です。"
+    except (KeyError, IndexError, ValueError):
+        return None
+
+
+def weather_now():
+    w = weather()
+    if not w:
+        return None
+    c = w["current"]
+    return f"{WEATHER_WORDS.get(c['weather_code'], '')} {round(c['temperature_2m'])}度"
+
+
+def news(n=5):
+    """Google ニュース (日本語) の見出し"""
+    def get():
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(_fetch("https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja"))
+        titles = []
+        for item in root.iter("item"):
+            t = (item.findtext("title") or "").strip()
+            t = re.sub(r"\s+-\s+[^-]+$", "", t)          # 最後の「 - 新聞社名」を消す
+            if t:
+                titles.append(t)
+        return titles
+    titles = _cached("ニュース", 600, get)
+    return titles[:n] if titles else None
+
+
+def gather_context(text):
+    """質問に天気やニュースが要りそうなら、先に取ってきて Claude に渡す"""
+    want_w = re.search(r"天気|気温|雨|傘|晴|曇|くもり|雪|寒|暑|服|洗濯|風|おはよう", text)
+    want_n = re.search(r"ニュース|出来事|話題|何があった|おはよう", text)
+    parts = []
+    jobs = []
+    if want_w:
+        jobs.append(threading.Thread(target=weather))
+    if want_n:
+        jobs.append(threading.Thread(target=news))
+    for j in jobs:
+        j.start()
+    for j in jobs:
+        j.join(5)
+    if want_w:
+        days = "".join(filter(None, (weather_day(i) for i in range(3))))
+        if days:
+            now = weather_now()
+            parts.append(f"{HOME_CITY}の天気予報: " + (f"今は{now}。" if now else "") + days)
+    if want_n and news():
+        parts.append("今日の主なニュースの見出し: " + " / ".join(news(8)))
+    return "\n".join(parts)
+
+
+# ------------------------------------------------------------------
+# Claude に聞かなくても、すぐ答えられること (速い)
+# ------------------------------------------------------------------
+APPS = {"spotify": "Spotify", "スポティファイ": "Spotify", "safari": "Safari", "サファリ": "Safari",
+        "カレンダー": "Calendar", "メモ": "Notes", "ミュージック": "Music", "音楽": "Music",
+        "メール": "Mail", "地図": "Maps", "マップ": "Maps", "設定": "System Settings",
+        "ファインダー": "Finder", "finder": "Finder", "写真": "Photos", "line": "LINE", "ライン": "LINE",
+        "chrome": "Google Chrome", "クローム": "Google Chrome", "計算機": "Calculator", "電卓": "Calculator",
+        "メッセージ": "Messages", "facetime": "FaceTime", "フェイスタイム": "FaceTime",
+        "リマインダー": "Reminders", "時計": "Clock", "vscode": "Visual Studio Code"}
+SITES = {"youtube": "https://www.youtube.com", "ユーチューブ": "https://www.youtube.com",
+         "google": "https://www.google.com", "グーグル": "https://www.google.com",
+         "netflix": "https://www.netflix.com", "ネットフリックス": "https://www.netflix.com",
+         "amazon": "https://www.amazon.co.jp", "アマゾン": "https://www.amazon.co.jp",
+         "tiktok": "https://www.tiktok.com", "ティックトック": "https://www.tiktok.com",
+         "x": "https://x.com", "twitter": "https://x.com", "ツイッター": "https://x.com",
+         "instagram": "https://www.instagram.com", "インスタ": "https://www.instagram.com",
+         "インスタグラム": "https://www.instagram.com", "gmail": "https://mail.google.com",
+         "claude": "https://claude.ai", "クロード": "https://claude.ai"}
+_KANJI_NUM = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+
+
+def _normalize(text):
+    text = text.translate(str.maketrans("０１２３４５６７８９", "0123456789"))
+    text = re.sub(r"[一二三四五六七八九十](?=\s*(秒|分|時間))", lambda m: str(_KANJI_NUM[m.group(0)]), text)
+    return text.strip(" 　。、,.!！?？")
+
+
+def _span_words(sec):
+    h, m, s_ = sec // 3600, sec % 3600 // 60, sec % 60
+    return "".join(f"{v}{u}" for v, u in ((h, "時間"), (m, "分"), (s_, "秒")) if v)
+
+
+def quick_answer(text, hands):
+    """時刻、日付、タイマー、音量、アプリやサイトを開く、今日明日の天気。答えられなければ None"""
+    t = _normalize(text)
+    if len(t) > 30:
+        return None
+    now = datetime.datetime.now()
+
+    if re.fullmatch(r"(今|いま)?(は)?(何時|なんじ|何時何分)(です)?(か)?|(今の)?(時間|時刻)(を)?(教えて)?", t):
+        return f"{now.hour}時{now.minute}分です。"
+    if re.fullmatch(r"(今日|きょう)?(は)?(何日|なんにち|何曜日|なんようび|何月何日)(です)?(か)?|(今日の)?日付(を)?(教えて)?", t):
+        return f"今日は{now.month}月{now.day}日、{'月火水木金土日'[now.weekday()]}曜日です。"
+
+    spans = re.findall(r"(\d+)\s*(秒|分|時間)", t)
+    if spans and re.search(r"タイマー|たったら|経ったら|後に|ごに|測って|計って|はかって|教えて", t) \
+            and not re.search(r"天気|前", t):
+        sec = sum(int(v) * {"秒": 1, "分": 60, "時間": 3600}[u] for v, u in spans)
+        words = _span_words(sec)
+        out, err = hands.run("set_timer", {"seconds": sec, "label": f"{words}たちました。"})
+        return out if err else f"{words}のタイマーをセットしました。"
+
+    if re.search(r"音量|ボリューム", t):
+        m = re.search(r"(\d+)", t)
+        if m:
+            level = int(m.group(1))
+        elif re.search(r"上げ|大きく|あげ", t):
+            level = _current_volume() + 15
+        elif re.search(r"下げ|小さく|さげ", t):
+            level = _current_volume() - 15
+        elif re.search(r"消して|ミュート|ゼロ", t):
+            level = 0
+        else:
+            return None
+        out, err = hands.run("set_volume", {"level": level})
+        return out if err else out + "。"
+
+    m = re.fullmatch(r"(.+?)\s*(を|で)?\s*(開いて|開けて|ひらいて|起動して|起動|つけて|出して|見せて)(ください|くれ|ちょうだい)?", t)
+    if m:
+        key = m.group(1).strip().lower().replace(" ", "")
+        if key in SITES:
+            out, err = hands.run("open_url", {"url": SITES[key]})
+            return out if err else f"{m.group(1).strip()}を開きます。"
+        if key in APPS:
+            out, err = hands.run("open_app", {"name": APPS[key]})
+            return out if err else f"{m.group(1).strip()}を開きます。"
+
+    m = re.fullmatch(r"(今日|きょう|明日|あした|あす|明後日|あさって)?(の)?(天気|天気予報)(は|を教えて|教えて|はどう|どう)?(です)?(か)?", t)
+    if m:
+        day = {"明日": 1, "あした": 1, "あす": 1, "明後日": 2, "あさって": 2}.get(m.group(1) or "", 0)
+        return weather_day(day)        # 取れなかったら None で Claude に任せる
+    return None
+
+
+def _current_volume():
+    try:
+        r = subprocess.run(["osascript", "-e", "output volume of (get volume settings)"],
+                           capture_output=True, text=True, timeout=3)
+        return int(r.stdout.strip())
+    except Exception:
+        return 50
+
+
+# ------------------------------------------------------------------
+# 拍手 (パンパン) を聞き分ける
+# ------------------------------------------------------------------
+def detect_claps(raw, threshold=350.0):
+    """録音が「短くて大きな音が2〜4回」だけなら True。話し声は長く続くので False"""
+    import numpy as np
+    x = np.frombuffer(raw, dtype=np.int16).astype(np.float32)
+    frame = SAMPLE_RATE // 100                                   # 10 ミリ秒ずつ
+    n = len(x) // frame
+    if n < 5 or n > 300:                                         # 3 秒より長いのは拍手ではない
+        return False
+    env = np.sqrt(np.mean(x[:n * frame].reshape(n, frame) ** 2, axis=1))
+    peak = float(env.max())
+    if peak < max(threshold * 4, 1500):
+        return False
+    loud = env > peak * 0.2
+    bursts, i = [], 0
+    while i < n:
+        if not loud[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and (loud[j] or (j + 2 < n and loud[j + 1:j + 3].any())):   # 20 ミリ秒の切れ目はつなぐ
+            j += 1
+        bursts.append((i, j - i, float(env[i:j].max())))
+        i = j
+    big = [b for b in bursts if b[2] >= peak * 0.4]
+    if any(length > 18 for _, length, _ in big):                 # 180 ミリ秒より長い音は声
+        return False
+    if not 2 <= len(big) <= 4:
+        return False
+    gaps = [(b[0] - a[0]) / 100 for a, b in zip(big, big[1:])]
+    return all(0.1 <= g <= 0.9 for g in gaps)
 
 
 # ------------------------------------------------------------------
@@ -394,6 +714,8 @@ def input_line(prompt):
 # 頭脳 (Claude)
 # ------------------------------------------------------------------
 class Brain:
+    streams = False          # 答えを最後にまとめて返す
+
     def __init__(self, client, hands):
         self.client = client
         self.hands = hands
@@ -402,7 +724,7 @@ class Brain:
     def reset(self):
         self.messages = []
 
-    def ask(self, text):
+    def ask(self, text, on_sentence=None):
         if len(self.messages) > MAX_MESSAGES:
             self.reset()                                   # 長くなったら新しい会話に
         mark = len(self.messages)
@@ -471,6 +793,7 @@ class BrainError(Exception):
 
 class CodeBrain:
     """頭脳に Claude Code を使う。Claude の Pro プランのログインで動くので API キーはいらない"""
+    streams = True           # 答えを一文ずつ渡せる
 
     def __init__(self, hands):
         self.hands = hands
@@ -485,10 +808,16 @@ class CodeBrain:
     def reset(self):
         self.session = None
 
-    def ask(self, text):
+    def ask(self, text, on_sentence=None):
+        """on_sentence を渡すと、答えの文ができるたびにそれを呼ぶ (すぐ話し始められる)"""
         now = self.hands.t_get_datetime()
-        cmd = [self.bin, "-p", f"(今は {now})\n{text}",
-               "--output-format", "json",
+        context = gather_context(text)
+        prompt = f"(今は {now})\n"
+        if context:
+            prompt += f"(参考情報。これを使えば調べなくてよい:\n{context})\n"
+        prompt += text
+        cmd = [self.bin, "-p", prompt,
+               "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                "--tools", "WebSearch", "--allowedTools", "WebSearch",   # 使えるのは Web 検索だけ
                "--permission-mode", "dontAsk",
                "--strict-mcp-config",
@@ -496,24 +825,84 @@ class CodeBrain:
                "--append-system-prompt", CODE_SYSTEM]
         if self.session:
             cmd += ["--resume", self.session]                           # 前の会話の続き
-        try:
-            r = subprocess.run(cmd, capture_output=True, text=True, timeout=240, cwd=WORK_DIR, env=self.env)
-        except subprocess.TimeoutExpired:
-            return "時間がかかりすぎたので止めました。もう一度お願いします。"
-        try:
-            data = json.loads(r.stdout)
-        except json.JSONDecodeError:
-            raise BrainError((r.stderr or r.stdout).strip()[:300] or "Claude Code から返事がありません")
-        if data.get("is_error"):
-            raise BrainError(str(data.get("result", ""))[:300])
-        self.session = data.get("session_id") or self.session
-        reply, actions = parse_actions(str(data.get("result", "")))
+        split = SentenceSplitter(on_sentence)
+        result = None
+        with tempfile.TemporaryFile("w+") as err:
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True, cwd=WORK_DIR, env=self.env)
+            killer = threading.Timer(240, p.kill)
+            killer.start()
+            try:
+                for line in p.stdout:
+                    try:
+                        d = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if d.get("type") == "stream_event":
+                        ev = d.get("event", {})
+                        if ev.get("type") == "content_block_delta" and ev.get("delta", {}).get("type") == "text_delta":
+                            split.feed(ev["delta"].get("text", ""))
+                        elif ev.get("type") == "content_block_stop":
+                            split.flush()
+                    elif d.get("type") == "result":
+                        result = d
+                p.wait()
+            finally:
+                killer.cancel()
+            if result is None:
+                if p.returncode and p.returncode < 0:
+                    return "時間がかかりすぎたので止めました。もう一度お願いします。"
+                err.seek(0)
+                raise BrainError(err.read().strip()[:300] or "Claude Code から返事がありません")
+        if result.get("is_error"):
+            raise BrainError(str(result.get("result", ""))[:300])
+        self.session = result.get("session_id") or self.session
+        split.flush()
+        reply, actions = parse_actions(str(result.get("result", "")))
         for name, args in actions:
             print(f"  \033[90m[{name}] {json.dumps(args, ensure_ascii=False)}\033[0m")
-            out, err = self.hands.run(name, args)
-            if err:
-                reply += f" ただ、うまくいきませんでした。{out}"
+            out, failed = self.hands.run(name, args)
+            if failed:
+                extra = f"ただ、うまくいきませんでした。{out}"
+                reply += " " + extra
+                if on_sentence:
+                    on_sentence(extra)
         return reply or "はい。"
+
+
+class SentenceSplitter:
+    """流れてくる答えを、一文ずつに切って渡す。出典の一覧と [[合図]] は渡さない"""
+
+    def __init__(self, out):
+        self.out = out
+        self.buf = ""
+        self.stopped = False
+
+    def feed(self, piece):
+        if not self.out or self.stopped:
+            return
+        self.buf += piece
+        while not self.stopped:
+            cut = None
+            for i, ch in enumerate(self.buf):
+                if ch in "。！？!?\n" and self.buf[:i].count("[[") == self.buf[:i].count("]]"):
+                    cut = i + 1
+                    break
+            if cut is None:
+                return
+            self._send(self.buf[:cut])
+            self.buf = self.buf[cut:]
+
+    def flush(self):
+        if self.out and not self.stopped and self.buf.strip():
+            self._send(self.buf)
+        self.buf = ""
+
+    def _send(self, sentence):
+        if re.match(r"\s*\**\s*(Sources|出典|参考)\s*\**\s*[:：]", sentence):
+            self.stopped = True                     # ここから下は出典の一覧なので読まない
+            return
+        if clean_for_speech(sentence):
+            self.out(sentence)
 
 
 # ------------------------------------------------------------------
@@ -602,9 +991,17 @@ def main():
                 voice.say("会話を忘れました。")
                 continue
 
+            quick = quick_answer(text, hands)
+            if quick:
+                voice.say(quick)
+                continue
             if args.brain == "code":
                 print("  (考えています)", flush=True)
-            voice.say(brain.ask(text))
+            if brain.streams:
+                brain.ask(text, on_sentence=voice.say_async)       # できた文から話し始める
+                voice.wait()
+            else:
+                voice.say(brain.ask(text))
         except KeyboardInterrupt:
             print()
             break
