@@ -249,7 +249,8 @@ def make_glow(size):
 
 
 def mix(a, b, t):
-    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+    t = max(0.0, min(1.0, t))
+    return tuple(max(0, min(255, int(a[i] + (b[i] - a[i]) * t))) for i in range(3))
 
 
 class Orb:
@@ -275,7 +276,7 @@ class Orb:
             want = 0.35 + 0.15 * math.sin(t * 5)
         else:
             want = 0.12 + 0.06 * math.sin(t * 1.4)
-        self.energy += (want - self.energy) * min(1.0, dt * 10)
+        self.energy += (min(want, 1.0) - self.energy) * min(1.0, dt * 10)
         e = self.energy
         cx, cy = center
         col = self.color
@@ -349,6 +350,7 @@ def run_window(shared, fullscreen, brain_label):
         return fonts[px]
 
     t0 = time.time()
+    drew_error = False
     while not shared.quit:
         dt = clock.tick(60) / 1000.0
         for ev in pygame.event.get():
@@ -381,7 +383,12 @@ def run_window(shared, fullscreen, brain_label):
             state = "listening"
 
         screen.fill((4, 6, 14))
-        orb.draw(screen, (w // 2, int(h * 0.42)), int(unit * 0.15), state, shared.level, t, dt)
+        try:
+            orb.draw(screen, (w // 2, int(h * 0.42)), int(unit * 0.15), state, shared.level, t, dt)
+        except Exception as e:                 # 絵がうまく描けなくても、ジャービスは止めない
+            if not drew_error:
+                print(f"  (球の描画でエラー: {e!r})")
+                drew_error = True
 
         # 状態
         label = STATES[state][1]
