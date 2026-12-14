@@ -128,3 +128,21 @@ VS Code では F5 のメニューから「Signal - Space (モンタージュ) �
 - 普段の区間は 1 拍か 2 拍ごとにカットし、ときどき言葉のカードを半拍はさみます
 - 設定はファイル先頭: `BPM`, `DROP_AT`, `CUT_BEATS`, `BLITZ_EVERY`, `BLITZ_LEN`, `WORD_INSERT`
 - ターミナルには `[LIVE] t=… | scene=… | BPM | symbols=…` が流れるので、VS Code ごと画面録画すると元の動画のような見た目になります
+
+## 動画ファイルにする (render_video.py)
+
+ウィンドウを開かずに、縦長 1080x1920 の mp4 を書き出します。上にコード、真ん中にアート、下にターミナルのログが並ぶ TikTok 向けの画面です。
+
+```bash
+brew install ffmpeg
+```
+
+```bash
+python3 render_video.py
+```
+
+- 曲を指定しないと、BPM に合わせたドラムとベースを合成して使います
+- 自分の曲を使う: `python3 render_video.py --music 曲.mp3 --bpm 174 --drop 3.2 --seconds 30`
+- アートだけの横長 (1176x888) にする: `--raw`
+- 書き出し先: `--out 名前.mp4`、下の文字: `--caption "好きな文字"`
+- 必要なもの: `ffmpeg` (Mac は Homebrew で入ります)
