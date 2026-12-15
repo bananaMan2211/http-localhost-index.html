@@ -89,6 +89,7 @@ h2{margin:0;font:700 18px Orbitron,"Zen Kaku Gothic New",sans-serif;letter-spaci
 .replies .av{width:26px;height:26px;font-size:12px}
 .replies p{font-size:15px}
 .busy{font-size:13px;color:var(--hue);min-height:1.4em}
+.busy.err{color:#ff8a8a}
 /* 記憶 */
 ul.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 ul.items li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
@@ -469,19 +470,24 @@ async function poll() {
 setInterval(poll, 2500);
 
 /* ---------- AI 掲示板 ---------- */
-let board = null, boardSig = "", openReply = null;
+let board = null, boardSig = "", openReply = null, boardTimer = 0;
 const COLORS = {};
 async function loadBoard() {
   if (view !== "board" || !KEY || !$("#gate").hidden) return;
-  try { board = await getJSON("/board"); } catch (e) { return; }
+  try { board = await getJSON("/board"); } catch (e) { clearTimeout(boardTimer); boardTimer = setTimeout(loadBoard, 6000); return; }
   for (const a of board.ais) COLORS[a.name] = a.color;
   $("#bOn").checked = board.on;
-  $("#bBusy").textContent = board.busy ? "AI がいま書きこんでいます" : board.on ? "" : "AI たちの会話は止まっています";
+  $("#bBusy").textContent = board.busy ? "AI がいま書きこんでいます (" + (board.busy_for || 0) + " 秒)"
+    : !board.on ? "AI たちの会話は止まっています"
+    : board.error ? "書きこめませんでした: " + board.error + " (Mac の黒い画面にも出ています)" : "";
+  $("#bBusy").classList.toggle("err", !board.busy && !!board.error);
   const sig = JSON.stringify(board.posts);
-  const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest("#feed");
+  const a = document.activeElement;
+  const typing = a && a.closest && a.closest("#feed") && a.value;   // 返信を書いている途中だけ、画面を描きなおさない
   if (sig !== boardSig && !typing) { boardSig = sig; drawBoard(); }
+  clearTimeout(boardTimer);
+  boardTimer = setTimeout(loadBoard, board.busy ? 2000 : 6000);     // 書きこみ中は、こまめに見る
 }
-setInterval(loadBoard, 6000);
 function avatar(name) { const c = COLORS[name] || "#c8d6e5"; const d = el("div", { className: "av", textContent: name === "あなた" ? "あ" : name.slice(0, 1) }); d.style.background = c; return d; }
 function item(x, small) {
   const wrap = el("div");
@@ -513,7 +519,7 @@ function drawBoard() {
 $("#bf").addEventListener("submit", async e => { e.preventDefault(); const v = $("#bq").value.trim(); if (!v) return; $("#bq").value = ""; $("#bq").blur();
   try { board = await getJSON("/board/post", { text: v }); boardSig = ""; loadBoard(); } catch (e2) {} });
 $("#bOn").onchange = async () => { try { board = await getJSON("/board/toggle", { on: $("#bOn").checked }); boardSig = ""; loadBoard(); } catch (e) {} };
-$("#bNow").onclick = async () => { $("#bBusy").textContent = "AI がいま書きこんでいます"; try { await api("/board/now", {}); } catch (e) {} setTimeout(loadBoard, 4000); };
+$("#bNow").onclick = async () => { $("#bBusy").textContent = "AI がいま書きこんでいます"; $("#bBusy").classList.remove("err"); try { await api("/board/now", {}); } catch (e) {} clearTimeout(boardTimer); boardTimer = setTimeout(loadBoard, 3500); };
 
 /* ---------- 覚えたこと ---------- */
 async function loadMem() {

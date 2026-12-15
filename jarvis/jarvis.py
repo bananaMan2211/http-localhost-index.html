@@ -1451,6 +1451,9 @@ class CodeBrain:
     streams = True           # 答えを一文ずつ渡せる
     MAX_TURNS = 40           # これだけ話したら、新しい会話にして速さを保つ
     use_memory = True        # 覚えている持ち主のことを、毎回そえる
+    use_context = True       # 天気やニュースなどの参考情報を、毎回そえる
+    LIMIT = 240              # 一つの答えを待つ長さ (秒)
+    raise_timeout = False    # 時間切れを、答えの文ではなくエラーで知らせる
 
     def __init__(self, hands, system=None):
         self.hands = hands
@@ -1535,7 +1538,7 @@ class CodeBrain:
             self.reset()
 
         now = self.hands.t_get_datetime()
-        context = gather_context(text)
+        context = gather_context(text) if self.use_context else ""
         prompt = f"(今は {now})\n"
         if context:
             prompt += f"(参考情報。これを使えば調べなくてよい:\n{context})\n"
@@ -1554,7 +1557,7 @@ class CodeBrain:
 
         split = SentenceSplitter(on_sentence)
         said, final = "", None
-        deadline = time.time() + 240
+        deadline = time.time() + self.LIMIT
         while final is None:
             if cancel and cancel():                    # 止めてと言われた。Claude Code にも途中でやめてもらう
                 self.interrupt()
@@ -1565,6 +1568,8 @@ class CodeBrain:
                 if time.time() < deadline:
                     continue
                 self.stop()
+                if self.raise_timeout:
+                    raise BrainError(f"{self.LIMIT} 秒たっても答えが来ませんでした")
                 return "時間がかかりすぎたので止めました。もう一度お願いします。"
             if ev is None:
                 msg = self._error_text()
@@ -1750,16 +1755,29 @@ SIDE_SYSTEM = """あなたは、持ち主専用の AI アシスタントたち�
 class SideBrain:
     """裏方の仕事 (学習や掲示板) をする Claude。一度に一つずつ、必要になってから起動する"""
 
-    def __init__(self):
+    def __init__(self, limit=120):
         self.brain = None
+        self.limit = limit
         self.lock = threading.Lock()
 
     def ask(self, text):
-        with self.lock:
+        if not self.lock.acquire(timeout=self.limit):
+            raise BrainError("前の仕事がまだ終わっていません")
+        try:
             if self.brain is None:
                 self.brain = CodeBrain(Hands(None), system=SIDE_SYSTEM)
                 self.brain.use_memory = False
-            return self.brain.ask(text)
+                self.brain.use_context = False
+                self.brain.LIMIT = self.limit
+                self.brain.raise_timeout = True
+            try:
+                return self.brain.ask(text)
+            except BrainError:
+                self.stop()                        # 次は新しく起動しなおす
+                self.brain = None
+                raise
+        finally:
+            self.lock.release()
 
     def stop(self):
         if self.brain:

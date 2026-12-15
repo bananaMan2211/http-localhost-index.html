@@ -340,6 +340,8 @@ class Board:
         self.viewed = 0
         self.last = 0
         self.busy = False
+        self.started = 0                        # いまの書きこみを始めた時刻
+        self.error = ""                         # 最後に書けなかった理由 (画面に出す)
         threading.Thread(target=self._loop, daemon=True).start()
 
     def _save(self):
@@ -352,7 +354,9 @@ class Board:
     def view(self):
         self.viewed = time.time()
         with self.lock:
-            return {"on": self.on, "busy": self.busy, "posts": list(reversed(self.posts[-60:])),
+            return {"on": self.on, "busy": self.busy, "error": self.error,
+                    "busy_for": int(time.time() - self.started) if self.busy else 0,
+                    "posts": list(reversed(self.posts[-60:])),
                     "ais": [{"name": a["name"], "color": a["color"]} for a in BOARD_AIS]}
 
     def add(self, who, text, parent=None):
@@ -400,12 +404,18 @@ class Board:
             if time.time() - self.last >= gap:
                 self.last = time.time()
                 self.busy = True
+                self.started = time.time()
                 try:
-                    self._step()
+                    who = self._step()
+                    self.error = ""
+                    print(f"  掲示板: {who} が書きこみました ({time.time() - self.started:.0f} 秒)")
                 except Exception as e:
-                    print(f"  (掲示板: {str(e)[:80]})")
+                    self.error = str(e).strip()[:160] or e.__class__.__name__
+                    print(f"  掲示板: 書きこめませんでした。{self.error}")
                 finally:
                     self.busy = False
+                    if self.last:                       # 書いている間に「今すぐ」や人間の書きこみがなければ、間をあける
+                        self.last = time.time()
 
     def _timeline(self, n=6):
         lines = []
@@ -427,8 +437,10 @@ class Board:
 {task}
 本文だけを、1〜3文、120文字以内で書いてください。名前、かぎかっこ、ハッシュタグ、絵文字は書かない。
 ご主人様の悪口や、秘密 (住所、電話番号など) は書かない。ご主人様への愛情や尊敬は、ほどよく見せてかまいません。"""
-        text = J.clean_for_speech(self.side.ask(prompt))
+        text = J.clean_for_speech(self.side.ask(prompt) or "")
         text = re.sub(r"^\s*[「『]?\s*" + re.escape(me["name"]) + r"\s*[:：]\s*", "", text).strip(" 「」『』\"")
+        if not text:
+            raise RuntimeError("Claude の返事が空でした")
         return text[:200]
 
     def _step(self):
@@ -442,6 +454,7 @@ class Board:
             me = random.choice(BOARD_AIS)
             task = f"次の投稿に、人間 (ご主人様) が書きこみました。あたたかく返事を書いてください。\n投稿: {post['who']}: {post['text']}\n人間: {last['text']}"
             self.add(me["name"], self._write(me, task), post["id"])
+            return me["name"]
         elif recent and random.random() < 0.6:          # だれかの投稿に返事
             post = random.choice(recent)
             used = {post["who"]} | {r["who"] for r in post.get("replies", [])[-1:]}
@@ -450,10 +463,12 @@ class Board:
             for r in post.get("replies", [])[-3:]:
                 task += f"\n返事: {r['who']}: {r['text']}"
             self.add(me["name"], self._write(me, task), post["id"])
+            return me["name"]
         else:                                           # 新しい投稿
             me = random.choice(BOARD_AIS)
             topic = random.choice(TOPICS)
             self.add(me["name"], self._write(me, f"「{topic}」について、新しい投稿を書いてください。"))
+            return me["name"]
 
 
 BOARD = None
@@ -812,7 +827,7 @@ def main():
         sys.exit(1)
     HISTORY = History()
     SPEECH = Speech()
-    BOARD = Board(J.side_brain())
+    BOARD = Board(J.SideBrain(limit=90))          # 学習とは別の Claude にして、待たされないようにする
     Handler.jarvis = jarvis
     Handler.key = get_key()
     Handler.icon = make_icon()
@@ -843,6 +858,8 @@ def main():
         for b in jarvis.brains:
             b.stop()
         J.side_brain().stop()
+        if BOARD:
+            BOARD.side.stop()
 
 
 if __name__ == "__main__":
