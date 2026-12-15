@@ -1450,6 +1450,7 @@ class CodeBrain:
     Claude Code は起動したままにしておき、質問を続けて送る (毎回起動するより速い)"""
     streams = True           # 答えを一文ずつ渡せる
     MAX_TURNS = 40           # これだけ話したら、新しい会話にして速さを保つ
+    use_memory = True        # 覚えている持ち主のことを、毎回そえる
 
     def __init__(self, hands, system=None):
         self.hands = hands
@@ -1538,6 +1539,8 @@ class CodeBrain:
         prompt = f"(今は {now})\n"
         if context:
             prompt += f"(参考情報。これを使えば調べなくてよい:\n{context})\n"
+        if self.use_memory:
+            prompt += memory_prompt()
         prompt += text
         try:
             self.proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": prompt}},
@@ -1675,6 +1678,181 @@ def without_names(text, assistants=None):
         for w in sorted(a["wake"], key=len, reverse=True):
             text = re.sub(re.escape(w) + r"(さん|くん|ちゃん)?(と|も|、|,)*", "", text)
     return text.strip(" 、,。!！?？")
+
+
+# ------------------------------------------------------------------
+# 記憶と学習 (会話から持ち主のことを覚えて、次から答えに生かす)
+# ------------------------------------------------------------------
+MEMORY_FILE = os.path.join(WORK_DIR, "memory.json")
+MEMORY_MAX = 40                    # 覚えておく数。超えたら古いものから忘れる
+LEARN_EVERY = 4                    # これだけ話したら、覚えることがないか振り返る
+_memory_lock = threading.Lock()
+
+
+def memory_load():
+    try:
+        with open(MEMORY_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("facts"), list):
+            return data
+    except (OSError, ValueError):
+        pass
+    return {"facts": []}
+
+
+def memory_save(data):
+    os.makedirs(WORK_DIR, exist_ok=True)
+    tmp = MEMORY_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, MEMORY_FILE)
+
+
+def memory_facts():
+    return [str(x.get("text", "")) for x in memory_load()["facts"] if x.get("text")]
+
+
+def memory_prompt():
+    facts = memory_facts()[-20:]
+    if not facts:
+        return ""
+    return "(あなたが覚えている持ち主のこと。役に立つときだけ使う: " + " / ".join(facts) + ")\n"
+
+
+def memory_add(text, source="会話"):
+    text = re.sub(r"\s+", " ", str(text)).strip()[:120]
+    if len(text) < 3:
+        return False
+    with _memory_lock:
+        data = memory_load()
+        if any(x.get("text") == text for x in data["facts"]):
+            return False
+        data["facts"].append({"text": text, "t": int(time.time()), "from": source})
+        data["facts"] = data["facts"][-MEMORY_MAX:]
+        memory_save(data)
+    return True
+
+
+def memory_remove(index):
+    with _memory_lock:
+        data = memory_load()
+        if 0 <= index < len(data["facts"]):
+            data["facts"].pop(index)
+            memory_save(data)
+            return True
+    return False
+
+
+SIDE_SYSTEM = """あなたは、持ち主専用の AI アシスタントたちの裏方です。
+指示されたとおりの文章や JSON だけを書きます。前置き、説明、マークダウン、絵文字は書きません。"""
+
+
+class SideBrain:
+    """裏方の仕事 (学習や掲示板) をする Claude。一度に一つずつ、必要になってから起動する"""
+
+    def __init__(self):
+        self.brain = None
+        self.lock = threading.Lock()
+
+    def ask(self, text):
+        with self.lock:
+            if self.brain is None:
+                self.brain = CodeBrain(Hands(None), system=SIDE_SYSTEM)
+                self.brain.use_memory = False
+            return self.brain.ask(text)
+
+    def stop(self):
+        if self.brain:
+            self.brain.stop()
+
+
+class Learner:
+    """会話を少しずつためて、ときどき「持ち主について覚えておくこと」を Claude に選んでもらう"""
+
+    def __init__(self, side):
+        self.side = side
+        self.buf = []
+        self.lock = threading.Lock()
+        self.busy = False
+        self.last = ""             # 最後に学んだ結果 (画面に出す)
+
+    def observe(self, user, reply):
+        if not user or not reply:
+            return
+        with self.lock:
+            self.buf.append(f"持ち主: {str(user)[:300]}\nAI: {clean_for_speech(str(reply))[:300]}")
+            ready = len(self.buf) >= LEARN_EVERY
+        if ready:
+            self.learn_async()
+
+    def feedback(self, reply, good):
+        with self.lock:
+            self.buf.append(f"(持ち主はこの答えを「{'良い' if good else 'いまいち'}」と言いました: {clean_for_speech(str(reply))[:200]})")
+        self.learn_async()
+
+    def pending(self):
+        return len(self.buf)
+
+    def learn_async(self):
+        with self.lock:
+            if self.busy or not self.buf:
+                return
+            self.busy = True
+        threading.Thread(target=self._learn, daemon=True).start()
+
+    def _learn(self):
+        try:
+            with self.lock:
+                convo, self.buf = self.buf, []
+            facts = memory_facts()
+            known = "\n".join(f"{i + 1}. {f}" for i, f in enumerate(facts)) or "(まだ何もない)"
+            prompt = f"""(学習の仕事)
+今わかっている持ち主のこと:
+{known}
+
+最近の会話:
+{chr(10).join(convo)}
+
+この会話から、これから先も役に立つ「持ち主についての事実、好み、習慣、答え方の好み」だけを選んでください。
+- 新しく覚えることは、短い1文で「持ち主は〜」の形にする
+- 古くなったことや間違っていたことは、番号で消す
+- パスワード、カード番号、住所、電話番号などの秘密は覚えない
+- 天気を聞いただけ、のような、その場かぎりのことは覚えない
+- 覚えることがなければ空にする
+JSON だけを書く: {{"add": ["..."], "remove": [番号]}}"""
+            out = self.side.ask(prompt)
+            m = re.search(r"\{.*\}", out, re.S)
+            data = json.loads(m.group(0)) if m else {}
+            removed = 0
+            for n in sorted({int(x) for x in data.get("remove", []) if str(x).isdigit()}, reverse=True):
+                if 1 <= n <= len(facts) and memory_remove(memory_facts().index(facts[n - 1])):
+                    removed += 1
+            added = [t for t in data.get("add", []) if isinstance(t, str) and memory_add(t)]
+            self.last = f"{len(added)}個覚えて、{removed}個忘れました" if added or removed else "新しく覚えることはありませんでした"
+            if added:
+                print(f"  \033[90m(覚えました: {' / '.join(added)})\033[0m")
+        except Exception as e:
+            self.last = f"うまく学習できませんでした ({str(e)[:60]})"
+        finally:
+            self.busy = False
+
+
+_SIDE = None
+_LEARNER = None
+
+
+def side_brain():
+    global _SIDE
+    if _SIDE is None:
+        _SIDE = SideBrain()
+    return _SIDE
+
+
+def learner():
+    global _LEARNER
+    if _LEARNER is None:
+        _LEARNER = Learner(side_brain())
+    return _LEARNER
 
 
 def main():

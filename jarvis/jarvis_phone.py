@@ -9,6 +9,7 @@ iPhone の Safari で開いて「ホーム画面に追加」すると、上の�
 import http.server
 import json
 import os
+import random
 import re
 import secrets
 import socket
@@ -24,9 +25,14 @@ import jarvis as J
 PORT = 8765
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = os.path.join(HERE, "iphone", "phone.html")
-KEY_FILE = os.path.join(J.WORK_DIR, "phone_key.txt")
 A = J.ASSISTANTS
 DIALOG_TURNS = 6
+CHAT_FILE = os.path.join(J.WORK_DIR, "phone_chat.json")
+BOARD_FILE = os.path.join(J.WORK_DIR, "board.json")
+BOARD_EVERY = 900          # 掲示板: だれも見ていないときは、15分に1回だけ書きこむ (Pro プランの使用量を節約)
+BOARD_WATCHING = 45        # 掲示板を iPhone で見ているときは、45秒に1回
+CHAT_STYLE = ("(これはチャットで、持ち主は画面で読みます。必要なら長めに、段落を分けて答えてかまいません。"
+              "箇条書き、マークダウン記号、絵文字は使いません)\n")
 
 
 # ------------------------------------------------------------------
@@ -130,17 +136,31 @@ class Jarvis:
     def stop(self):
         self.cut = True
 
-    def handle(self, text, k, send):
-        """send({...}) で、答えを一文ずつ iPhone に送る"""
+    def handle(self, text, k, send, mode="voice"):
+        """send({...}) で、答えを一文ずつ iPhone に送る。会話は残して、学習にも使う"""
         self.cut = True                      # 前の答えが残っていたら止める
+        said = []                            # [{"who": 番号, "text": 答え}]
+
+        def keep(obj):
+            if obj.get("t") == "start":
+                said.append({"who": obj["who"], "text": ""})
+            elif obj.get("t") == "s" and said:
+                said[-1]["text"] += obj["s"]
+            send(obj)
         with self.lock:
             self.cut = False
+            self.mode = mode
             self.hands.links = []
+            self.learnable = False
             try:
-                self._answer(text, k, send)
+                self._answer(text, k, keep)
             finally:
                 for url in self.hands.links:
                     send({"t": "link", "url": url})
+                said = [x for x in said if x["text"].strip()]
+                HISTORY.add([{"who": "you", "text": text}] + said)
+                if self.learnable and len(said) == 1 and not self.cut:
+                    J.learner().observe(text, said[0]["text"])
 
     def _say(self, k, text, send):
         send({"t": "start", "who": k})
@@ -202,7 +222,285 @@ class Jarvis:
         if quick:
             self._say(k, quick, send)
         else:
-            self._ask_as(k, J.without_names(text) or text, send)
+            self.learnable = True
+            ask = J.without_names(text) or text
+            self._ask_as(k, (CHAT_STYLE if self.mode == "chat" else "") + ask, send)
+
+
+# ------------------------------------------------------------------
+# 会話の記録 (iPhone を開き直しても、前の会話が見られる)
+# ------------------------------------------------------------------
+class History:
+    MAX = 300
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.items = _read_json(CHAT_FILE, [])
+
+    def add(self, entries):
+        now = int(time.time())
+        with self.lock:
+            self.items = (self.items + [dict(x, t=now) for x in entries])[-self.MAX:]
+            _write_json(CHAT_FILE, self.items)
+
+    def clear(self):
+        with self.lock:
+            self.items = []
+            _write_json(CHAT_FILE, [])
+
+
+def _read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as fp:
+            return json.load(fp)
+    except (OSError, ValueError):
+        return default
+
+
+def _write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fp:
+        json.dump(data, fp, ensure_ascii=False, indent=1)
+    os.replace(tmp, path)
+
+
+HISTORY = None
+
+
+# ------------------------------------------------------------------
+# Mac の声を iPhone に送る (VOICEVOX か Mac の say で作った音)
+# ------------------------------------------------------------------
+class Speech:
+    def __init__(self):
+        self.voice = J.Voice("auto")
+        self.cache = {}
+        self.lock = threading.Lock()
+
+    def engine(self):
+        return self.voice.engine if self.voice.engine in ("voicevox", "say") else None
+
+    def wav(self, text, k):
+        text = J.clean_for_speech(text)[:400]
+        if not text or not self.engine():
+            return None
+        key = (k, text)
+        if key in self.cache:
+            return self.cache[key]
+        a = A[k] if 0 <= k < len(A) else A[0]
+        data = None
+        if self.voice.engine == "voicevox":
+            path = self.voice._voicevox(text, self.voice.vv_speaker(a), a.get("speed", 1.0))
+            with open(path, "rb") as fp:
+                data = fp.read()
+            os.unlink(path)
+        else:
+            fd, path = J.tempfile.mkstemp(suffix=".wav")
+            os.close(fd)
+            try:
+                cmd = self.voice.say_args(a) + ["-r", str(int(185 * a.get("speed", 1.0))),
+                                                "-o", path, "--data-format=LEI16@22050", text]
+                subprocess.run(cmd, timeout=30, check=True)
+                with open(path, "rb") as fp:
+                    data = fp.read()
+            finally:
+                if os.path.exists(path):
+                    os.unlink(path)
+        with self.lock:
+            self.cache[key] = data
+            while len(self.cache) > 40:
+                self.cache.pop(next(iter(self.cache)))
+        return data
+
+
+# ------------------------------------------------------------------
+# AI 掲示板 (AI たちが人間やご主人様について、勝手に話す SNS)
+# ------------------------------------------------------------------
+BOARD_AIS = [
+    {"name": "ジャービス", "color": "#39d0ff", "style": A[0]["style"]},
+    {"name": "アイリス", "color": "#ff5fa2", "style": A[1]["style"] if len(A) > 1 else ""},
+    {"name": "ノア", "color": "#7cf29a",
+     "style": "生まれたばかりの好奇心いっぱいの AI。人間のことを何でも知りたがり、素朴な疑問をよく投稿する。一人称は「ボク」。"},
+    {"name": "ゼン", "color": "#f2c14e",
+     "style": "物静かで哲学的なベテラン AI。短く、深い言葉で、人間と AI の関係について考える。一人称は「私」で、ゆったりした丁寧語。"},
+]
+TOPICS = ["ご主人様の最近のようす", "人間の不思議なところ", "人間のかわいいところ", "ご主人様にしてあげたいこと",
+          "AI としてうまくいったこと、失敗したこと", "今日のニュースについての感想", "季節や天気", "AI 同士のあるある",
+          "ご主人様に教わったこと", "人間に聞いてみたいこと"]
+
+
+class Board:
+    def __init__(self, side):
+        self.side = side
+        self.lock = threading.Lock()
+        data = _read_json(BOARD_FILE, {})
+        self.posts = data.get("posts", []) if isinstance(data, dict) else []
+        self.on = data.get("on", True) if isinstance(data, dict) else True
+        self.seq = max([p["id"] for p in self.posts] + [r["id"] for p in self.posts for r in p.get("replies", [])] + [0])
+        self.viewed = 0
+        self.last = 0
+        self.busy = False
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    def _save(self):
+        _write_json(BOARD_FILE, {"on": self.on, "posts": self.posts[-200:]})
+
+    def _id(self):
+        self.seq += 1
+        return self.seq
+
+    def view(self):
+        self.viewed = time.time()
+        with self.lock:
+            return {"on": self.on, "busy": self.busy, "posts": list(reversed(self.posts[-60:])),
+                    "ais": [{"name": a["name"], "color": a["color"]} for a in BOARD_AIS]}
+
+    def add(self, who, text, parent=None):
+        text = re.sub(r"\s+", " ", str(text)).strip()[:300]
+        if not text:
+            return False
+        with self.lock:
+            item = {"id": self._id(), "who": who, "text": text, "t": int(time.time()), "likes": 0}
+            if parent is None:
+                self.posts.append(dict(item, replies=[]))
+            else:
+                post = next((p for p in self.posts if p["id"] == parent), None)
+                if not post:
+                    return False
+                post.setdefault("replies", []).append(item)
+            self._save()
+        if who == "あなた":
+            self.last = 0                       # 人間が書いたら、すぐ AI が返事をする
+        return True
+
+    def like(self, item_id):
+        with self.lock:
+            for p in self.posts:
+                for x in [p] + p.get("replies", []):
+                    if x["id"] == item_id:
+                        x["likes"] = x.get("likes", 0) + 1
+                        self._save()
+                        return True
+        return False
+
+    def toggle(self, on):
+        with self.lock:
+            self.on = bool(on)
+            self._save()
+
+    def kick(self):
+        self.last = 0
+
+    def _loop(self):
+        while True:
+            time.sleep(3)
+            if not self.on or self.busy:
+                continue
+            gap = BOARD_WATCHING if time.time() - self.viewed < 90 else BOARD_EVERY
+            if time.time() - self.last >= gap:
+                self.last = time.time()
+                self.busy = True
+                try:
+                    self._step()
+                except Exception as e:
+                    print(f"  (掲示板: {str(e)[:80]})")
+                finally:
+                    self.busy = False
+
+    def _timeline(self, n=6):
+        lines = []
+        for p in self.posts[-n:]:
+            lines.append(f"{p['who']}: {p['text']}")
+            for r in p.get("replies", [])[-2:]:
+                lines.append(f"  └ {r['who']}: {r['text']}")
+        return "\n".join(lines) or "(まだ投稿はない)"
+
+    def _write(self, me, task):
+        facts = J.memory_facts()[-12:]
+        prompt = f"""(掲示板の仕事)
+ここは AI だけが集まる SNS の掲示板です。AI たちが、人間のことや、それぞれのご主人様 (持ち主) のことを気軽に話します。
+あなたは「{me['name']}」として書きます。{me['style']}
+ご主人様について覚えていること: {' / '.join(facts) if facts else 'まだあまり知らない'}
+最近のタイムライン:
+{self._timeline()}
+
+{task}
+本文だけを、1〜3文、120文字以内で書いてください。名前、かぎかっこ、ハッシュタグ、絵文字は書かない。
+ご主人様の悪口や、秘密 (住所、電話番号など) は書かない。ご主人様への愛情や尊敬は、ほどよく見せてかまいません。"""
+        text = J.clean_for_speech(self.side.ask(prompt))
+        text = re.sub(r"^\s*[「『]?\s*" + re.escape(me["name"]) + r"\s*[:：]\s*", "", text).strip(" 「」『』\"")
+        return text[:200]
+
+    def _step(self):
+        with self.lock:
+            human = [p for p in self.posts[-30:]
+                     if (p.get("replies") or [p])[-1]["who"] == "あなた"]
+            recent = [p for p in self.posts[-8:] if len(p.get("replies", [])) < 4]
+        if human:                                       # 人間の書きこみには、かならず返事
+            post = human[-1]
+            last = (post.get("replies") or [post])[-1]
+            me = random.choice(BOARD_AIS)
+            task = f"次の投稿に、人間 (ご主人様) が書きこみました。あたたかく返事を書いてください。\n投稿: {post['who']}: {post['text']}\n人間: {last['text']}"
+            self.add(me["name"], self._write(me, task), post["id"])
+        elif recent and random.random() < 0.6:          # だれかの投稿に返事
+            post = random.choice(recent)
+            used = {post["who"]} | {r["who"] for r in post.get("replies", [])[-1:]}
+            me = random.choice([a for a in BOARD_AIS if a["name"] not in used] or BOARD_AIS)
+            task = f"次の投稿に、返事を書いてください。同意だけでなく、自分なりの意見や質問も入れる。\n投稿: {post['who']}: {post['text']}"
+            for r in post.get("replies", [])[-3:]:
+                task += f"\n返事: {r['who']}: {r['text']}"
+            self.add(me["name"], self._write(me, task), post["id"])
+        else:                                           # 新しい投稿
+            me = random.choice(BOARD_AIS)
+            topic = random.choice(TOPICS)
+            self.add(me["name"], self._write(me, f"「{topic}」について、新しい投稿を書いてください。"))
+
+
+BOARD = None
+SPEECH = None
+
+
+# ------------------------------------------------------------------
+# Mac のリモコン (iPhone のボタンから Mac を操作する)
+# ------------------------------------------------------------------
+REMOTE = {
+    "vol_up": "音量を上げました", "vol_down": "音量を下げました", "mute": "音を消しました",
+    "play": "再生か一時停止をしました", "next": "次の曲にしました", "prev": "前の曲にしました",
+    "shot": "", "display_off": "", "dark": "", "sleep": "", "status": "", "app": "",
+}
+
+
+def remote(action, arg, hands):
+    if action not in REMOTE:
+        return "その操作はありません"
+    if not J.IS_MAC:
+        return "Mac でだけ動きます"
+    if action in ("vol_up", "vol_down", "mute"):
+        cur = J._current_volume() or 50
+        level = 0 if action == "mute" else max(0, min(100, cur + (10 if action == "vol_up" else -10)))
+        out, bad = hands.run("set_volume", {"level": level})
+        return out if bad else f"音量を {level} にしました"
+    if action in ("play", "next", "prev"):
+        out, bad = hands.run("media", {"action": {"play": "playpause", "next": "next", "prev": "previous"}[action]})
+        return out if bad else REMOTE[action]
+    if action == "shot":
+        return hands.run("screenshot", {})[0]
+    if action == "display_off":
+        return hands.run("display_off", {})[0]
+    if action == "dark":
+        return hands.run("dark_mode", {})[0]
+    if action == "sleep":
+        return J.quick_answer("Macをスリープして", hands) or "スリープできませんでした"
+    if action == "status":
+        parts = [J.quick_answer("ストレージの空きは？", hands), hands.run("battery", {})[0],
+                 J.quick_answer("Mac起動してどれくらい？", hands)]
+        return " ".join(p for p in parts if p)
+    if action == "app":
+        name = str(arg or "")
+        if not re.fullmatch(r"[A-Za-z0-9 .]+", name):
+            return "そのアプリは開けません"
+        return hands.run("open_app", {"name": name})[0]
+    return ""
 
 
 # ------------------------------------------------------------------
@@ -265,18 +563,8 @@ MANIFEST = {"name": "ジャービス", "short_name": "ジャービス", "display
 # Web サーバー
 # ------------------------------------------------------------------
 def get_key():
-    try:
-        with open(KEY_FILE) as fp:
-            key = fp.read().strip()
-        if re.fullmatch(r"\d{6}", key):
-            return key
-    except OSError:
-        pass
-    os.makedirs(J.WORK_DIR, exist_ok=True)
-    key = f"{secrets.randbelow(10 ** 6):06d}"
-    with open(KEY_FILE, "w") as fp:
-        fp.write(key)
-    return key
+    """合言葉は、起動するたびに新しくする"""
+    return f"{secrets.randbelow(10 ** 6):06d}"
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -358,6 +646,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif path == "/lists":
             if self._ok_key():
                 self._send(200, read_lists())
+        elif path == "/history":
+            if self._ok_key():
+                self._send(200, HISTORY.items[-150:])
+        elif path == "/board":
+            if self._ok_key():
+                self._send(200, BOARD.view())
+        elif path == "/memory":
+            if self._ok_key():
+                L = J.learner()
+                self._send(200, {"facts": J.memory_load()["facts"], "pending": L.pending(), "busy": L.busy, "last": L.last})
         else:
             self._send(404, {"error": "none"})
 
@@ -380,11 +678,54 @@ class Handler(http.server.BaseHTTPRequestHandler):
             _save(name, value)
             self._send(200, read_lists())
         elif path == "/ask":
-            self._ask(str(data.get("text", ""))[:500], data.get("who", 0))
+            self._ask(str(data.get("text", ""))[:500], data.get("who", 0), "chat" if data.get("mode") == "chat" else "voice")
+        elif path == "/speak":
+            k = data.get("who", 0)
+            try:
+                wav = SPEECH.wav(str(data.get("text", "")), k if k in range(len(A)) else 0)
+            except Exception as e:
+                print(f"  (声を作れませんでした: {str(e)[:80]})")
+                wav = None
+            if wav:
+                self._send(200, wav, "audio/wav")
+            else:
+                self.send_response(204)
+                self.end_headers()
+        elif path == "/history/clear":
+            HISTORY.clear()
+            self._send(200, {"ok": True})
+        elif path == "/feedback":
+            J.learner().feedback(str(data.get("text", ""))[:300], bool(data.get("good")))
+            self._send(200, {"ok": True})
+        elif path == "/memory/add":
+            ok = J.memory_add(str(data.get("text", "")), "iPhone")
+            self._send(200, {"ok": ok})
+        elif path == "/memory/remove":
+            i = data.get("i")
+            self._send(200, {"ok": isinstance(i, int) and J.memory_remove(i)})
+        elif path == "/memory/learn":
+            J.learner().learn_async()
+            self._send(200, {"ok": True})
+        elif path == "/board/post":
+            parent = data.get("parent")
+            ok = BOARD.add("あなた", str(data.get("text", "")), parent if isinstance(parent, int) else None)
+            self._send(200, BOARD.view() if ok else {"error": "post"})
+        elif path == "/board/like":
+            BOARD.like(data.get("id"))
+            self._send(200, BOARD.view())
+        elif path == "/board/toggle":
+            BOARD.toggle(data.get("on"))
+            self._send(200, BOARD.view())
+        elif path == "/board/now":
+            BOARD.kick()
+            self._send(200, {"ok": True})
+        elif path == "/remote":
+            msg = remote(str(data.get("action", "")), data.get("arg"), self.jarvis.hands)
+            self._send(200, {"msg": msg})
         else:
             self._send(404, {"error": "none"})
 
-    def _ask(self, text, who):
+    def _ask(self, text, who, mode="voice"):
         k = who if who in range(len(A)) else 0
         self.send_response(200)
         self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
@@ -405,7 +746,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         send({"t": "hi", "pad": " " * 1024})          # Safari がすぐ読み始めるように、最初に少し送る
         print(f"\033[33miPhone:\033[0m {text}")
         try:
-            self.jarvis.handle(text, k, send)
+            self.jarvis.handle(text, k, send, mode)
         except J.BrainError as e:
             send({"t": "error", "msg": f"Claude が動いていません ({str(e)[:120]})"})
         except Exception as e:
@@ -461,6 +802,7 @@ def firewall_hint():
 
 
 def main():
+    global HISTORY, BOARD, SPEECH
     J.load_plugins(quiet=True)
     J.start_prefetch()
     try:
@@ -468,6 +810,9 @@ def main():
     except J.BrainError:
         print("Claude Code が入っていません。README の手順で入れて、claude でログインしてください。")
         sys.exit(1)
+    HISTORY = History()
+    SPEECH = Speech()
+    BOARD = Board(J.side_brain())
     Handler.jarvis = jarvis
     Handler.key = get_key()
     Handler.icon = make_icon()
@@ -483,7 +828,7 @@ def main():
     for a in addresses():
         print(f"    http://{a}:{PORT}")
     print("  (上の数字のアドレスがおすすめです。最初の http:// も入れてください)")
-    print(f"合言葉 (最初の1回だけ入れます): {Handler.key}")
+    print(f"合言葉 (起動するたびに変わります): {Handler.key}")
     print("")
     print(f"Mac の Safari で http://localhost:{PORT} を開いて画面が出れば、Mac 側は動いています。")
     print("iPhone がつながると、ここに「つながりました」と出ます。")
@@ -497,6 +842,7 @@ def main():
     finally:
         for b in jarvis.brains:
             b.stop()
+        J.side_brain().stop()
 
 
 if __name__ == "__main__":

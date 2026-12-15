@@ -326,7 +326,9 @@ def worker(shared, ears, brains, voice, hands, brain_kind):
             if quick:
                 voice.say(quick, who)
             else:
-                ask_as(k, text)
+                reply = ask_as(k, text)
+                if reply and not shared.cut:
+                    J.learner().observe(text, reply)        # 会話から、持ち主のことを学ぶ
         shared.follow_until = time.time() + FOLLOW_UP_SECONDS
         return True
 
