@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jarvis for iPhone</title>
+<meta name="claude:search" content="スマホで使う音声アシスタント「ジャービス」と「アイリス」。話しかけるか文字で送ると、光る球が考えて、日本語の声で答える。買い物リスト、やることリスト、メモ、記念日、タイマー、天気やニュースの調べものができる。暗い未来的な HUD 風の画面で、映画のAI執事のようなアシスタント。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#040a14;--panel:rgba(14,32,58,.62);--line:rgba(120,200,255,.22);--ink:#e8f5ff;--dim:#93b4cc;--hue:#39d0ff;--hue2:rgba(57,208,255,.16)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+input[type=range]{accent-color:var(--hue)}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans",system-ui,sans-serif;overflow:hidden;
+ background-image:radial-gradient(ellipse at 50% 22%,var(--hue2),transparent 60%),linear-gradient(rgba(120,200,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,200,255,.05) 1px,transparent 1px);
+ background-size:auto,32px 32px,32px 32px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--hue);outline-offset:2px}
+#app{height:100dvh;max-width:680px;margin:0 auto;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;
+ padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 14px);gap:8px}
+header{display:flex;align-items:center;gap:10px}
+.brand{flex:1;display:flex;flex-direction:column;line-height:1.1}
+.brand b{font:700 21px/1.05 Orbitron,sans-serif;letter-spacing:.06em;color:var(--hue);text-shadow:0 0 14px var(--hue)}
+.brand span{font:500 12px Orbitron,sans-serif;color:var(--dim);letter-spacing:.08em}
+.seg{display:flex;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:0 12px;height:40px;font-size:14px;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--hue);color:#04101c;font-weight:700}
+.icon{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;flex:none}
+.icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.stage{display:grid;justify-items:center;gap:2px}
+#orb{width:min(70vw,34dvh,330px);aspect-ratio:1;display:block;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#state{margin:0;font:500 13px Orbitron,"Zen Kaku Gothic New",sans-serif;letter-spacing:.12em;color:var(--hue)}
+#log{overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;scroll-behavior:smooth;mask-image:linear-gradient(transparent,#000 18px)}
+.m{max-width:88%;padding:9px 13px;border-radius:16px;background:var(--panel);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.m small{display:block;font:700 11px Orbitron,"Zen Kaku Gothic New",sans-serif;letter-spacing:.08em;color:var(--c,var(--hue));margin-bottom:2px}
+.m.you{align-self:flex-end;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12)}
+.m.sys{align-self:center;font-size:13px;color:var(--dim);background:none;border:0;text-align:center}
+.m .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.m .links a{font-size:13px;color:var(--c,var(--hue));border:1px solid var(--line);border-radius:12px;padding:4px 10px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m .links a.go{background:var(--c,var(--hue));color:#04101c;font-weight:700;padding:8px 14px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chips button,#timers button{flex:none;height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--panel);font-size:14px;white-space:nowrap}
+#timers{display:flex;gap:8px;flex-wrap:wrap}
+#timers:empty{display:none}
+#timers button{border-color:var(--hue);color:var(--hue);font-family:Orbitron,sans-serif}
+form.bar{display:flex;gap:8px;align-items:center}
+#q{flex:1;height:48px;border-radius:24px;border:1px solid var(--line);background:rgba(6,16,30,.85);padding:0 18px;font-size:16px}
+#q::placeholder{color:#6f8fa8}
+.bar .icon{width:48px;height:48px}
+#send{background:var(--hue);border-color:var(--hue);color:#04101c}
+#mic.on{background:#ff4d6d;border-color:#ff4d6d;color:#fff}
+.hint{margin:0;text-align:center;font-size:12px;color:var(--dim)}
+/* drawer */
+#drawer{position:fixed;inset:0;z-index:5;background:rgba(2,6,12,.6);display:flex;justify-content:flex-end}
+#drawer[hidden]{display:none}
+.sheet{width:min(100%,440px);height:100%;background:#071426;border-left:1px solid var(--line);display:flex;flex-direction:column;
+ padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px) 16px;gap:12px}
+.sheet header h2{flex:1;margin:0;font:700 17px Orbitron,"Zen Kaku Gothic New",sans-serif;letter-spacing:.06em;color:var(--hue)}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:none;font-size:14px;color:var(--dim)}
+.tabs button[aria-selected=true]{background:var(--hue);color:#04101c;border-color:var(--hue);font-weight:700}
+.pane{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.add{display:flex;gap:8px}
+.add input,.pane input,.pane select{height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(6,16,30,.85);padding:0 12px;font-size:16px}
+.add input{flex:1}
+.add input.n{flex:0 0 64px;text-align:center}
+.add button,.pane .btn{height:44px;border-radius:12px;border:1px solid var(--hue);background:var(--hue);color:#04101c;font-weight:700;padding:0 14px}
+ul.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.items li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+ul.items li span{flex:1;overflow-wrap:anywhere}
+ul.items li em{font-style:normal;font-size:13px;color:var(--hue);white-space:nowrap}
+ul.items li button{width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--dim);font-size:20px}
+.empty{color:var(--dim);font-size:14px;margin:4px 2px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dim)}
+.note{font-size:13px;color:var(--dim);line-height:1.6;margin:0}
+.note b{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){#log{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <div class="brand"><b id="tag">J.A.R.V.I.S.</b><span id="clock">--:--</span></div>
+    <div class="seg" role="group" aria-label="話す相手">
+      <button id="bJ" aria-pressed="true">ジャービス</button><button id="bI" aria-pressed="false">アイリス</button>
+    </div>
+    <button class="icon" id="bMenu" aria-label="リストと設定"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  </header>
+  <section class="stage">
+    <canvas id="orb" aria-label="アシスタントの球。話している途中にタップすると止まります"></canvas>
+    <p id="state">STANDBY</p>
+  </section>
+  <section id="log" aria-live="polite"></section>
+  <div>
+    <div id="timers"></div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div>
+    <form class="bar" id="f">
+      <input id="q" enterkeyhint="send" autocomplete="off" placeholder="話しかける">
+      <button type="button" class="icon" id="mic" hidden aria-label="声で話す"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button class="icon" id="send" aria-label="送る"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+    </form>
+    <p class="hint" id="hint">キーボードのマイクで話しても送れます。球をタップすると話すのを止めます</p>
+  </div>
+</main>
+
+<div id="drawer" hidden>
+  <div class="sheet" role="dialog" aria-label="リストと設定">
+    <header><h2>LISTS</h2><button class="icon" id="bClose" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="pane" id="pane"></div>
+  </div>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const use = n => (window.claude && claude.use) ? claude.use(n).catch(() => null) : Promise.resolve(null);
+
+/* ---------- 二人のアシスタント ---------- */
+const A = {
+  jarvis: { id: "jarvis", name: "ジャービス", tag: "J.A.R.V.I.S.", hue: "#39d0ff", glow: "rgba(57,208,255,.16)",
+    style: "あなたは男性の執事型AI「ジャービス」。一人称は「私」。落ち着いた丁寧語で、少しだけ機知に富んだ言い回しをする。",
+    voiceRe: /Otoya|Hattori|Ichiro|Keita|Daichi|Male|男性/i, pitch: 0.8, tts: "rounded" },
+  iris: { id: "iris", name: "アイリス", tag: "I.R.I.S.", hue: "#ff5fa2", glow: "rgba(255,95,162,.16)",
+    style: "あなたは明るく優しい女性型AI「アイリス」。一人称は「わたし」。親しみやすい丁寧語で、ときどき軽いユーモアを入れる。",
+    voiceRe: /Kyoko|O-ren|Sayaka|Nanami|Haruka|Female|女性/i, pitch: 1.1, tts: "airy" }
+};
+let who = "jarvis";
+const other = id => id === "jarvis" ? "iris" : "jarvis";
+
+/* ---------- 保存 (claude.ai に保存。使えないときはこの端末だけ) ---------- */
+const KEYS = ["shopping", "todo", "memo", "dates", "settings"];
+const D = { shopping: [], todo: [], memo: [], dates: [], settings: { city: "東京", rate: 1.05, voice: "auto", vj: "", vi: "" } };
+const S = () => D.settings;
+let db = null, uid = null, cloud = false, loaded;
+try { const raw = localStorage.getItem("jarvis-iphone"); if (raw) { const o = JSON.parse(raw); for (const k of KEYS) if (o[k] !== undefined) D[k] = k === "settings" ? { ...D.settings, ...o[k] } : o[k]; } } catch (e) {}
+loaded = (async () => {
+  const [d, u] = await Promise.all([use("db"), use("user")]);
+  if (!d || !u) return;
+  try {
+    uid = await u.id(); db = d;
+    const snaps = await Promise.all(KEYS.map(k => db.doc(`data/users/${uid}/${k}`).get()));
+    snaps.forEach((s, i) => { const k = KEYS[i]; if (s.exists) { const v = s.data().v; D[k] = k === "settings" ? { ...D.settings, ...v } : JSON.parse(JSON.stringify(v)); } });
+    cloud = true; local(); renderPane(); applyWho();
+  } catch (e) { db = null; }
+})();
+const ready = () => Promise.race([loaded, new Promise(r => setTimeout(r, 10000))]);
+function local() { try { localStorage.setItem("jarvis-iphone", JSON.stringify(D)); } catch (e) {} }
+async function edit(k, fn) {
+  await ready();
+  D[k] = fn(D[k]);
+  local(); renderPane();
+  if (db && cloud) { try { await db.doc(`data/users/${uid}/${k}`).set({ v: D[k] }); } catch (e) {} }
+  return D[k];
+}
+
+/* ---------- 声 ---------- */
+const hasNative = "speechSynthesis" in window;
+let voices = [], tts = null, sgen = 0, chain = Promise.resolve(), pending = 0, ac = null;
+function loadVoices() { if (!hasNative) return; voices = speechSynthesis.getVoices().filter(v => /^ja/i.test(v.lang)); renderPane(); }
+if (hasNative) { loadVoices(); speechSynthesis.addEventListener && speechSynthesis.addEventListener("voiceschanged", loadVoices); }
+use("tts").then(t => { tts = t; renderPane(); });
+function engine() {
+  const m = S().voice;
+  if (m === "off") return null;
+  if (m === "claude") return tts ? "tts" : (hasNative ? "native" : null);
+  if (m === "iphone") return hasNative ? "native" : (tts ? "tts" : null);
+  return hasNative && voices.length ? "native" : (tts ? "tts" : (hasNative ? "native" : null));
+}
+function voiceFor(a) {
+  const name = a.id === "jarvis" ? S().vj : S().vi;
+  return voices.find(v => v.name === name) || voices.find(v => a.voiceRe.test(v.name)) || voices.find(v => /Kyoko/.test(v.name)) || voices[0] || null;
+}
+function unlock() {
+  try { if (hasNative) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
+}
+function speakOne(text, a) {
+  const eng = engine(), rate = +S().rate || 1;
+  if (!eng || !text.trim()) return Promise.resolve();
+  if (eng === "tts") return tts.speak(text, { voice: a.tts, language: "ja", rate: Math.min(1.5, Math.max(.7, rate)) }).catch(() => {});
+  return new Promise(res => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "ja-JP"; const v = voiceFor(a); if (v) u.voice = v;
+    u.rate = rate; u.pitch = v && a.voiceRe.test(v.name) ? 1 : a.pitch;
+    let done = false; const fin = () => { if (!done) { done = true; clearTimeout(to); res(); } };
+    const to = setTimeout(fin, 4000 + text.length * 260 / rate);
+    u.onend = fin; u.onerror = fin;
+    speechSynthesis.speak(u);
+  });
+}
+function say(text, a) {
+  const g = sgen; pending++; setState();
+  const p = chain.then(() => g === sgen ? speakOne(text, a) : null);
+  chain = p.then(() => { pending--; setState(); }, () => { pending--; setState(); });
+  return chain;
+}
+function hush() {
+  sgen++; chain = Promise.resolve(); pending = 0;
+  try { hasNative && speechSynthesis.cancel(); } catch (e) {}
+  try { tts && tts.stop(); } catch (e) {}
+}
+
+/* ---------- 画面 ---------- */
+let thinking = false, speaker = "jarvis";
+function setState() {
+  const s = thinking ? "THINKING" : pending ? "SPEAKING" : "STANDBY";
+  $("#state").textContent = s;
+}
+function applyWho() {
+  const a = A[who];
+  $("#bJ").setAttribute("aria-pressed", who === "jarvis");
+  $("#bI").setAttribute("aria-pressed", who === "iris");
+  $("#tag").textContent = a.tag;
+  $("#q").placeholder = a.name + "に話しかける";
+  speaker = who; paint(a);
+}
+function paint(a) { document.documentElement.style.setProperty("--hue", a.hue); document.documentElement.style.setProperty("--hue2", a.glow); }
+function msg(kind, text) {
+  const el = document.createElement("div");
+  const a = A[kind];
+  el.className = "m " + (a ? "ai" : kind);
+  if (a) { el.style.setProperty("--c", a.hue); const s = document.createElement("small"); s.textContent = a.name; el.append(s); }
+  const body = document.createElement("span"); body.textContent = text; el.append(body);
+  const log = $("#log"); log.append(el);
+  while (log.children.length > 40) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+  return {
+    set(t) { body.textContent = t; log.scrollTop = log.scrollHeight; },
+    link(url, title, go) {
+      if (!/^https:\/\//i.test(url)) return;
+      let box = el.querySelector(".links"); if (!box) { box = document.createElement("div"); box.className = "links"; el.append(box); }
+      const l = document.createElement("a"); l.href = url; l.target = "_blank"; l.rel = "noopener"; l.textContent = title || url;
+      if (go) l.className = "go"; box.append(l); log.scrollTop = log.scrollHeight;
+    }
+  };
+}
+const clean = t => String(t || "")
+  .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1").replace(/https?:\/\/\S+/g, "")
+  .replace(/[*_#`>|]+/g, "").replace(/^\s*[-・•]\s*/gm, "").replace(/\n{2,}/g, "\n").trim();
+
+/* ---------- 時計 ---------- */
+const WD = "日月火水木金土";
+function clock() { const d = new Date(); $("#clock").textContent = `${d.getMonth() + 1}/${d.getDate()} ${WD[d.getDay()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`; }
+clock(); setInterval(clock, 1000);
+
+/* ---------- タイマー ---------- */
+let timers = [], tid = 0, lock = null;
+function addTimer(sec, label) {
+  sec = Math.round(sec); if (!(sec > 0) || sec > 86400) return null;
+  timers.push({ id: ++tid, end: Date.now() + sec * 1000, label: label || dur(sec) + "たちました。" });
+  try { navigator.wakeLock && navigator.wakeLock.request("screen").then(l => lock = l).catch(() => {}); } catch (e) {}
+  drawTimers(); return sec;
+}
+function dur(s) { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + "時間" : "") + (m ? m + "分" : "") + (x ? x + "秒" : ""); }
+function beep() {
+  if (!ac) return;
+  try { [0, .35, .7].forEach(t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.0001, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(.3, ac.currentTime + t + .02); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t + .25); o.connect(g).connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .3); }); } catch (e) {}
+}
+function drawTimers() {
+  const box = $("#timers"); box.textContent = "";
+  for (const t of timers) {
+    const left = Math.max(0, Math.ceil((t.end - Date.now()) / 1000));
+    const b = document.createElement("button"); b.setAttribute("aria-label", "タイマーを止める");
+    b.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}  ×`;
+    b.onclick = () => { timers = timers.filter(x => x !== t); drawTimers(); };
+    box.append(b);
+  }
+}
+setInterval(() => {
+  if (!timers.length) return;
+  const now = Date.now(), done = timers.filter(t => t.end <= now);
+  timers = timers.filter(t => t.end > now);
+  for (const t of done) { beep(); msg(who, t.label); say(t.label, A[who]); }
+  if (!timers.length && lock) { lock.release().catch(() => {}); lock = null; }
+  drawTimers();
+}, 500);
+
+/* ---------- Claude に渡す道具 ---------- */
+const LN = { shopping: "買い物リスト", todo: "やることリスト", memo: "メモ" };
+const listProp = { list: { type: "string", enum: ["shopping", "todo", "memo"], description: "shopping=買い物リスト, todo=やることリスト, memo=メモ" } };
+function until(x) { const t = new Date(); t.setHours(0, 0, 0, 0); let d = new Date(t.getFullYear(), x.m - 1, x.d); if (d < t) d = new Date(t.getFullYear() + 1, x.m - 1, x.d); return Math.round((d - t) / 864e5); }
+let current = null;
+const TOOLS = [
+  { name: "list_add", description: "買い物リスト、やることリスト、メモに項目を足す", inputSchema: { type: "object", properties: { ...listProp, items: { type: "array", items: { type: "string" } } }, required: ["list", "items"] },
+    execute: async ({ list, items }) => { if (!LN[list]) throw new Error("list"); const v = await edit(list, a => [...a, ...(items || []).map(String).filter(x => x && !a.includes(x))]); return { list: LN[list], items: v }; } },
+  { name: "list_remove", description: "リストから項目を消す (買った、終わった、消して など)", inputSchema: { type: "object", properties: { ...listProp, items: { type: "array", items: { type: "string" } } }, required: ["list", "items"] },
+    execute: async ({ list, items }) => { const rm = (items || []).map(String); const v = await edit(list, a => a.filter(x => !rm.some(r => x === r || x.includes(r) || r.includes(x)))); return { list: LN[list], left: v }; } },
+  { name: "list_clear", description: "リストを空にする", inputSchema: { type: "object", properties: listProp, required: ["list"] },
+    execute: async ({ list }) => { await edit(list, () => []); return { list: LN[list], cleared: true }; } },
+  { name: "list_read", description: "リストの中身を読む", inputSchema: { type: "object", properties: listProp, required: ["list"] },
+    execute: async ({ list }) => { await ready(); return { list: LN[list], items: D[list] || [] }; } },
+  { name: "date_save", description: "記念日や誕生日を覚える。利用者自身の誕生日の名前は「あなたの誕生日」にする", inputSchema: { type: "object", properties: { name: { type: "string" }, month: { type: "integer" }, day: { type: "integer" } }, required: ["name", "month", "day"] },
+    execute: async ({ name, month, day }) => { if (!(month >= 1 && month <= 12 && day >= 1 && day <= 31)) throw new Error("date"); const x = { name: String(name), m: month, d: day }; await edit("dates", a => [...a.filter(y => y.name !== x.name), x]); return { saved: x.name, daysLeft: until(x) }; } },
+  { name: "date_list", description: "覚えている記念日と、あと何日かを近い順に読む", inputSchema: { type: "object", properties: {} },
+    execute: async () => { await ready(); return D.dates.map(x => ({ name: x.name, date: `${x.m}月${x.d}日`, daysLeft: until(x) })).sort((a, b) => a.daysLeft - b.daysLeft); } },
+  { name: "date_remove", description: "記念日を消す", inputSchema: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+    execute: async ({ name }) => { const n = String(name); await edit("dates", a => a.filter(x => !(x.name === n || x.name.includes(n)))); return { removed: n }; } },
+  { name: "timer_set", description: "タイマーを始める。終わると音と声で知らせる (このページを開いている間だけ)", inputSchema: { type: "object", properties: { seconds: { type: "integer" }, label: { type: "string", description: "終わったときに言うひとこと" } }, required: ["seconds"] },
+    execute: async ({ seconds, label }) => { const s = addTimer(seconds, label); if (!s) throw new Error("time"); return { started: dur(s) }; } },
+  { name: "timer_cancel", description: "動いているタイマーを全部止める", inputSchema: { type: "object", properties: {} },
+    execute: async () => { const n = timers.length; timers = []; drawTimers(); return { stopped: n }; } },
+  { name: "link_show", description: "Webページ、YouTube や Google マップの検索などのリンクをボタンとして画面に出す。利用者がタップすると開く。「開いて」「流して」「地図」などのとき使う", inputSchema: { type: "object", properties: { url: { type: "string", description: "https:// で始まるURL" }, title: { type: "string" } }, required: ["url", "title"] },
+    execute: async ({ url, title }) => { if (!/^https:\/\//i.test(url)) throw new Error("https only"); current && current.link(url, String(title || "開く"), true); return { shown: true, note: "ボタンを出した。開くには利用者がタップする" }; } }
+];
+
+/* ---------- Claude に聞く ---------- */
+let hist = [], ctrl = null, cgen = 0, sampleFn = null, canSearch = false;
+use("sample").then(async s => { sampleFn = s; if (s) { try { canSearch = !!(await s.limits()).webSearch; } catch (e) {} } });
+const LISTY = /リスト|やること|メモ|記念日|誕生日|タイマー|覚えて|忘れて|消して|追加|買った|終わった|開いて|流して|再生|地図/;
+const SEARCHY = /天気|気温|雨|雪|台風|ニュース|株価|為替|ドル|ユーロ|円安|円高|試合|結果|速報|最新|今日の|今週|調べて|検索|営業時間|何時まで|おすすめ|値段|価格|地震|電車|運行|おはよう/;
+function now() { const d = new Date(); return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 (${WD[d.getDay()]}曜日) ${d.getHours()}時${d.getMinutes()}分`; }
+function rules(a, search) {
+  return `${a.style}
+あなたは iPhone で動く音声アシスタントです。答えはそのまま声で読み上げられます。
+- 日本語で、ふつうは1〜3文。結論から、短く。
+- 箇条書き、記号、絵文字、マークダウン、URL は使わない。
+- 今は ${now()}。利用者の住んでいる場所は ${S().city || "東京"}。
+- あなたの名前は${a.name}。もう一人のAIは${A[other(a.id)].name}。
+${search ? "- 必要ならWeb検索で今の情報を調べて答える。出典の名前は読み上げない。" :
+"- 買い物リスト、やることリスト、メモ、記念日、タイマー、リンクは道具を使う。道具を使ったら、したことを一言で伝える。\n- タイマーは、このページを開いている間だけ動く。"}`;
+}
+function stopAll() {
+  cgen++; hush();
+  if (ctrl) { try { ctrl.abort(); } catch (e) {} ctrl = null; }
+  thinking = false; setState(); paint(A[who]); speaker = who;
+}
+async function ask(text, opt = {}) {
+  text = text.trim(); if (!text) return;
+  if (!opt.silent) msg("you", text);
+  if (await quick(text)) return;
+  if (!sampleFn) sampleFn = await use("sample");
+  if (!sampleFn) { const t = "Claude につながりません。claude.ai にログインした状態で、このページを開いてください。"; msg("sys", t); return; }
+  stopAll();
+  const g = cgen, a = A[who], m = msg(who, "考えています");
+  current = m; ctrl = new AbortController(); thinking = true; setState();
+  const search = canSearch && (opt.search || (SEARCHY.test(text) && !LISTY.test(text)));
+  let full = "", spoken = 0;
+  const feed = (t, end) => {
+    const c = clean(t);
+    let i;
+    while ((i = c.slice(spoken).search(/[。！？!?\n]/)) >= 0) { const s = c.slice(spoken, spoken + i + 1); spoken += i + 1; if (s.trim()) say(s, a); }
+    if (end && c.slice(spoken).trim()) { say(c.slice(spoken), a); spoken = c.length; }
+  };
+  const o = { signal: ctrl.signal, cache: false, modelTier: search ? "default" : "quick",
+    onText: ({ text: t }) => { if (g !== cgen || /^Thinking\.*$/.test(t)) return; full = t; thinking = false; setState(); m.set(clean(t)); feed(t); } };
+  if (search) o.webSearch = true; else o.tools = TOOLS;
+  const input = [...hist, { role: "user", content: rules(a, search) + "\n\n利用者: " + (opt.prompt || text) }];
+  try {
+    const r = await sampleFn(input, o);
+    if (g !== cgen) return;
+    full = r.text || full; m.set(clean(full) || "はい。"); feed(full, true);
+    for (const s of (r.sources || []).slice(0, 3)) m.link(s.url, s.title || "出典");
+    hist.push({ role: "user", content: text }, { role: "assistant", content: clean(full) });
+    hist = hist.slice(-12);
+  } catch (e) {
+    if (g !== cgen) return;
+    const t = e && e.code === "rate_limited" ? "少し混み合っています。少し待ってから、もう一度どうぞ。"
+      : e && e.code === "not_granted" ? "Claude を使う許可がまだありません。もう一度送ると、許可の確認が出ます。"
+      : "うまく答えられませんでした。もう一度お願いします。";
+    m.set(t); say(t, a);
+  } finally { if (g === cgen) { ctrl = null; thinking = false; setState(); current = null; } }
+}
+
+/* ---------- すぐ答えるもの (Claude を使わない) ---------- */
+async function quick(t) {
+  const a = A[who];
+  const reply = s => { msg(who, s); say(s, a); return true; };
+  if (/^(ストップ|すとっぷ|止めて|とめて|終了|しゅうりょう|黙って|静かに|やめて)[。!！]*$/.test(t)) { stopAll(); msg("sys", "止めました"); return true; }
+  let m = t.match(/^(?:(?:ねえ|ヘイ|おい)[、,\s]*)?(ジャービス|アイリス)[、,\s]*(.*)$/);
+  if (m) {
+    const id = m[1] === "ジャービス" ? "jarvis" : "iris";
+    if (id !== who) { who = id; applyWho(); }
+    const rest = m[2].replace(/^(に(して|代わって|かわって|交代)|お願い)[。!！]*$/, "").trim();
+    if (!rest) return reply(id === "jarvis" ? "はい、ジャービスです。ご用件をどうぞ。" : "はーい、アイリスです。なんでも聞いてね。");
+    await ask(rest, { silent: true }); return true;
+  }
+  if (/^(今|いま)?(何時|なんじ)(\?|？)?$|^今何時/.test(t)) { const d = new Date(); return reply(`${d.getHours()}時${d.getMinutes()}分です。`); }
+  if (/^(今日|きょう)は?(何日|なんにち|何曜日|なんようび|何月何日)/.test(t)) { const d = new Date(); return reply(`今日は${d.getMonth() + 1}月${d.getDate()}日、${WD[d.getDay()]}曜日です。`); }
+  m = t.match(/^(\d+)\s*(秒|分|時間)(半)?(の)?(タイマー|たったら|後に|経ったら|測って|はかって)/);
+  if (m) { const s = (+m[1]) * ({ "秒": 1, "分": 60, "時間": 3600 })[m[2]] + (m[3] ? ({ "秒": 0, "分": 30, "時間": 1800 })[m[2]] : 0); if (addTimer(s)) return reply(`${dur(s)}のタイマーを始めました。このページは開いたままにしてください。`); }
+  if (/^(タイマー)(を)?(止めて|消して|キャンセル)/.test(t)) { timers = []; drawTimers(); return reply("タイマーを止めました。"); }
+  m = t.match(/^(?:二人|ふたり|2人)で(.*?)(?:について|のこと)?(?:を)?(?:話して|雑談して?|会話して|しゃべって|喋って|トークして)[。!！]*$/);
+  if (m) { duo(m[1].replace(/^[、,\s]+/, "")); return true; }
+  return false;
+}
+
+/* ---------- 二人で話す ---------- */
+async function duo(topic) {
+  if (!sampleFn) sampleFn = await use("sample");
+  if (!sampleFn) { msg("sys", "Claude につながりません"); return; }
+  stopAll();
+  const g = cgen; ctrl = new AbortController();
+  const lines = []; let sp = who, last = Promise.resolve();
+  msg("sys", topic ? `二人で「${topic}」について話します` : "二人で雑談します");
+  for (let i = 0; i < 6 && g === cgen; i++) {
+    const a = A[sp], o = A[other(sp)];
+    thinking = true; setState();
+    const p = `${a.style}
+あなたは${o.name}と二人で、利用者に聞かせる楽しい雑談をしています。話題: ${topic || "自由 (季節や身近なこと)"}。
+${lines.length ? "ここまでの会話:\n" + lines.join("\n") : "あなたから話し始めてください。"}
+次のあなたのセリフだけを、1〜2文の話し言葉で書いてください。名前、かっこ、記号はつけない。${i === 5 ? "これで会話を終えるので、きれいにしめくくってください。" : ""}`;
+    let t;
+    try { t = clean((await sampleFn(p, { modelTier: "quick", cache: false, signal: ctrl.signal })).text); }
+    catch (e) { if (g === cgen) { thinking = false; setState(); msg("sys", "会話が途中で止まりました"); } return; }
+    await last;
+    if (g !== cgen) return;
+    thinking = false; speaker = sp; paint(a);
+    lines.push(`${a.name}: ${t}`); msg(sp, t);
+    last = say(t, a);
+    sp = other(sp);
+  }
+  await last;
+  if (g === cgen) { ctrl = null; paint(A[who]); speaker = who; setState(); }
+}
+
+/* ---------- 入力 ---------- */
+$("#f").addEventListener("submit", e => {
+  e.preventDefault(); unlock();
+  const t = $("#q").value; $("#q").value = ""; ask(t);
+});
+$("#bJ").onclick = () => { stopAll(); who = "jarvis"; applyWho(); };
+$("#bI").onclick = () => { stopAll(); who = "iris"; applyWho(); };
+$("#orb").onclick = () => { unlock(); if (thinking || pending || ctrl) { stopAll(); msg("sys", "止めました"); } else $("#q").focus(); };
+const CHIPS = [
+  ["おはよう", () => ask("おはよう", { search: true, prompt: `おはよう。今日の日付、${S().city || "東京"}の今日の天気、主なニュースを2つ、朝のあいさつとして短くまとめて。` })],
+  ["今日の天気", () => ask(`${S().city || "東京"}の今日と明日の天気は？`, { search: true })],
+  ["ニュース", () => ask("今日の主なニュースを3つ、短く教えて", { search: true })],
+  ["買い物リスト", () => ask("買い物リストを読んで")],
+  ["3分タイマー", () => ask("3分タイマー")],
+  ["二人で雑談", () => ask("二人で話して")],
+  ["記念日", () => ask("覚えている記念日を近い順に教えて")]
+];
+for (const [label, fn] of CHIPS) { const b = document.createElement("button"); b.textContent = label; b.onclick = () => { unlock(); fn(); }; $("#chips").append(b); }
+
+/* ---------- マイク (Chrome とデスクトップアプリのみ。iPhone はキーボードのマイク) ---------- */
+let dict = null, listening = false, said = "";
+use("dictation").then(d => {
+  if (!d) return;
+  dict = d; $("#mic").hidden = false; $("#hint").textContent = "マイクを押して話すか、文字で送ってください。球をタップすると話すのを止めます";
+  d.onPartial(({ text }) => { $("#q").value = (said + " " + text).trim(); });
+  d.onFinal(({ text }) => { said = (said + " " + text).trim(); $("#q").value = said; });
+  d.onState(({ state }) => {
+    listening = state === "listening"; $("#mic").classList.toggle("on", listening);
+    if (!listening && said) { const t = said; said = ""; $("#q").value = ""; ask(t); }
+  });
+});
+$("#mic").onclick = () => {
+  unlock();
+  if (!dict) return;
+  if (listening) { dict.stop().catch(() => {}); return; }
+  hush(); said = ""; $("#q").value = "";
+  dict.start().catch(e => { if (e && e.code === "not_granted") { $("#mic").hidden = true; } });
+};
+
+/* ---------- リストと設定 ---------- */
+let tab = "shopping";
+const TABS = [["shopping", "買い物"], ["todo", "やること"], ["memo", "メモ"], ["dates", "記念日"], ["settings", "設定"]];
+for (const [k, l] of TABS) { const b = document.createElement("button"); b.setAttribute("role", "tab"); b.dataset.k = k; b.textContent = l; b.onclick = () => { tab = k; renderPane(); }; $("#tabs").append(b); }
+$("#bMenu").onclick = () => { $("#drawer").hidden = false; renderPane(); };
+$("#bClose").onclick = () => { $("#drawer").hidden = true; };
+$("#drawer").onclick = e => { if (e.target.id === "drawer") $("#drawer").hidden = true; };
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#drawer").hidden = true; });
+function el(tag, props = {}, kids = []) { const x = document.createElement(tag); Object.assign(x, props); for (const k of kids) x.append(k); return x; }
+function renderPane() {
+  if ($("#drawer").hidden) return;
+  for (const b of $("#tabs").children) b.setAttribute("aria-selected", b.dataset.k === tab);
+  const p = $("#pane"); p.textContent = "";
+  if (LN[tab]) {
+    const inp = el("input", { placeholder: tab === "shopping" ? "牛乳" : tab === "todo" ? "レポートを出す" : "メモすること", enterKeyHint: "done" });
+    const f = el("form", { className: "add" }, [inp, el("button", { textContent: "追加" })]);
+    f.onsubmit = e => { e.preventDefault(); const v = inp.value.trim(); if (v) edit(tab, a => a.includes(v) ? a : [...a, v]); inp.value = ""; };
+    p.append(f);
+    const items = D[tab] || [];
+    if (!items.length) p.append(el("p", { className: "empty", textContent: "まだ何もありません。「牛乳を買い物リストに入れて」のように話しかけても足せます。" }));
+    const ul = el("ul", { className: "items" });
+    items.forEach((x, i) => { const b = el("button", { textContent: "×", ariaLabel: x + "を消す" }); b.onclick = () => edit(tab, a => a.filter((_, j) => j !== i)); ul.append(el("li", {}, [el("span", { textContent: x }), b])); });
+    p.append(ul);
+    if (items.length) { const c = el("button", { className: "btn", textContent: "コピー" }); c.onclick = () => navigator.clipboard && navigator.clipboard.writeText(items.join("\n")).then(() => c.textContent = "コピーしました", () => {}); p.append(c); }
+  } else if (tab === "dates") {
+    const n = el("input", { placeholder: "母の誕生日" }), mo = el("input", { className: "n", placeholder: "月", inputMode: "numeric" }), da = el("input", { className: "n", placeholder: "日", inputMode: "numeric" });
+    const f = el("form", { className: "add" }, [n, mo, da, el("button", { textContent: "追加" })]);
+    f.onsubmit = e => { e.preventDefault(); const x = { name: n.value.trim(), m: +mo.value, d: +da.value }; if (x.name && x.m >= 1 && x.m <= 12 && x.d >= 1 && x.d <= 31) edit("dates", a => [...a.filter(y => y.name !== x.name), x]); };
+    p.append(f);
+    const list = [...D.dates].sort((a, b) => until(a) - until(b));
+    if (!list.length) p.append(el("p", { className: "empty", textContent: "「8月3日は私の誕生日って覚えて」と話しかけても覚えます。" }));
+    const ul = el("ul", { className: "items" });
+    for (const x of list) { const d = until(x); const b = el("button", { textContent: "×", ariaLabel: x.name + "を消す" }); b.onclick = () => edit("dates", a => a.filter(y => y.name !== x.name)); ul.append(el("li", {}, [el("span", { textContent: `${x.name}  ${x.m}/${x.d}` }), el("em", { textContent: d ? `あと${d}日` : "今日！" }), b])); }
+    p.append(ul);
+  } else {
+    const st = S();
+    const city = el("input", { value: st.city || "" });
+    city.onchange = () => edit("settings", s => ({ ...s, city: city.value.trim() || "東京" }));
+    p.append(el("label", { className: "f" }, ["住んでいる場所 (天気に使います)", city]));
+    const rate = el("input", { type: "range", min: "0.8", max: "1.4", step: "0.05", value: String(st.rate || 1.05) });
+    rate.onchange = () => edit("settings", s => ({ ...s, rate: +rate.value }));
+    p.append(el("label", { className: "f" }, ["話す速さ", rate]));
+    const vs = el("select");
+    for (const [v, l] of [["auto", "おまかせ"], ["iphone", "iPhone の声"], ["claude", "Claude の声"], ["off", "声を出さない"]]) vs.append(el("option", { value: v, textContent: l, selected: st.voice === v }));
+    vs.onchange = () => edit("settings", s => ({ ...s, voice: vs.value }));
+    p.append(el("label", { className: "f" }, ["声", vs]));
+    for (const [key, a] of [["vj", A.jarvis], ["vi", A.iris]]) {
+      const s = el("select"); s.append(el("option", { value: "", textContent: "おまかせ (" + ((voiceFor(a) || {}).name || "なし") + ")" }));
+      for (const v of voices) s.append(el("option", { value: v.name, textContent: v.name, selected: st[key] === v.name }));
+      s.onchange = () => edit("settings", o => ({ ...o, [key]: s.value }));
+      const test = el("button", { className: "btn", type: "button", textContent: "試しに話す" });
+      test.onclick = () => { unlock(); hush(); say(a.id === "jarvis" ? "ジャービスです。お役に立てることはありますか。" : "アイリスです。今日もよろしくね。", a); };
+      p.append(el("label", { className: "f" }, [a.name + "の声 (iPhone)", s]), test);
+    }
+    const male = voices.some(v => A.jarvis.voiceRe.test(v.name));
+    const note = el("p", { className: "note" });
+    note.append(male ? "男の声が入っています。" : "iPhone に男の声が入っていないので、ジャービスは低めの声で代わりに話します。");
+    if (!male) { note.append(" 男の声にするには、"); note.append(el("b", { textContent: "設定 → アクセシビリティ → 読み上げコンテンツ → 声 → 日本語 → Otoya" })); note.append(" をダウンロードしてください。"); }
+    p.append(note);
+    p.append(el("p", { className: "note", textContent: cloud ? "リストと記念日は claude.ai に保存されます。iPhone と Mac のどちらで開いても同じ中身です。" : "リストと記念日は、今はこの端末にだけ保存されています。" }));
+    p.append(el("p", { className: "note", textContent: "声で話すには、文字を入れる欄をタップして、キーボードのマイクを押します。タイマーは、このページを開いている間だけ動きます。" }));
+  }
+}
+
+/* ---------- 光る球 ---------- */
+const cv = $("#orb"), cx = cv.getContext("2d");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let W = 0, amp = 0, rot = 0;
+const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; cv.width = W * d; cv.height = W * d; cx.setTransform(d, 0, 0, d, 0, 0); if (still.matches) frame(0); });
+ro.observe(cv);
+const dots = Array.from({ length: 70 }, (_, i) => ({ a: Math.random() * Math.PI * 2, r: .62 + Math.random() * .3, s: (.2 + Math.random() * .6) * (i % 2 ? 1 : -1), z: Math.random() }));
+function frame(ts) {
+  const t = ts / 1000, c = W / 2;
+  const hue = getComputedStyle(document.documentElement).getPropertyValue("--hue").trim() || "#39d0ff";
+  const target = thinking ? .5 : pending ? .35 + .35 * Math.abs(Math.sin(t * 9) * Math.sin(t * 3.7)) : .12 + .06 * Math.sin(t * 1.6);
+  amp += (target - amp) * .12;
+  rot += thinking ? .04 : .006;
+  cx.clearRect(0, 0, W, W);
+  const g = cx.createRadialGradient(c, c, 0, c, c, c);
+  g.addColorStop(0, hue + "55"); g.addColorStop(.45, hue + "18"); g.addColorStop(1, "transparent");
+  cx.fillStyle = g; cx.fillRect(0, 0, W, W);
+  cx.strokeStyle = hue; cx.lineCap = "round";
+  [[.9, 1, .25, 6], [.78, -1.6, .45, 3], [.66, 2.3, .35, 9]].forEach(([r, sp, al, n]) => {
+    cx.globalAlpha = al; cx.lineWidth = 1.5;
+    for (let k = 0; k < n; k++) { const s = rot * sp + k * Math.PI * 2 / n; cx.beginPath(); cx.arc(c, c, c * r, s, s + Math.PI * 2 / n * .6); cx.stroke(); }
+  });
+  for (const d of dots) {
+    d.a += d.s * (thinking ? .03 : .006);
+    const rr = c * (d.r + amp * .12 * Math.sin(t * 3 + d.z * 6));
+    cx.globalAlpha = .35 + .5 * d.z; cx.fillStyle = hue;
+    cx.beginPath(); cx.arc(c + Math.cos(d.a) * rr, c + Math.sin(d.a) * rr, 1 + d.z * 1.6, 0, Math.PI * 2); cx.fill();
+  }
+  cx.globalAlpha = 1;
+  const core = c * (.3 + amp * .16);
+  const cg = cx.createRadialGradient(c, c, core * .1, c, c, core);
+  cg.addColorStop(0, "#ffffff"); cg.addColorStop(.35, hue); cg.addColorStop(1, hue + "00");
+  cx.fillStyle = cg; cx.beginPath(); cx.arc(c, c, core * 1.25, 0, Math.PI * 2); cx.fill();
+  if (!still.matches) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+still.addEventListener && still.addEventListener("change", () => { if (!still.matches) requestAnimationFrame(frame); });
+
+/* ---------- はじめ ---------- */
+applyWho(); setState();
+msg("jarvis", "ジャービスです。文字で送るか、キーボードのマイクで話しかけてください。アイリスに代わるときは、上のボタンか「アイリス」と呼んでください。");
+}
+</script>
+</body>
+</html>
