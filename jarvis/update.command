@@ -6,9 +6,11 @@ BRANCH=claude/keen-meitner-tc782t
 BASE=https://raw.githubusercontent.com/bananaMan2211/http-localhost-index.html/$BRANCH/jarvis
 API="https://api.github.com/repos/bananaMan2211/http-localhost-index.html/contents/jarvis/plugins?ref=$BRANCH"
 echo "ジャービスを最新にしています"
-for f in jarvis.py jarvis_app.py README.md requirements.txt jarvis.command; do
+for f in jarvis.py jarvis_app.py jarvis_phone.py README.md requirements.txt jarvis.command iphone.command; do
   curl -fsSLO "$BASE/$f" && echo "  $f" || echo "  失敗しました: $f"
 done
+mkdir -p iphone
+curl -fsSL -o iphone/phone.html "$BASE/iphone/phone.html" && echo "  iphone/phone.html" || echo "  失敗しました: iphone/phone.html"
 mkdir -p plugins
 names=$(curl -fsSL "$API" | python3 -c 'import json,sys; print(" ".join(x["name"] for x in json.load(sys.stdin) if x["name"].endswith(".py")))')
 if [ -z "$names" ]; then
@@ -21,6 +23,9 @@ for f in $names; do
   fi
   curl -fsSL -o "plugins/$f" "$BASE/plugins/$f" && echo "  plugins/$f" || echo "  失敗しました: plugins/$f"
 done
-chmod +x jarvis.command update.command 2>/dev/null
+chmod +x jarvis.command iphone.command 2>/dev/null
+# 最後に、この update.command 自身も最新にする
+curl -fsSL -o update.command.new "$BASE/update.command" && mv update.command.new update.command && chmod +x update.command
 echo ""
 echo "最新になりました。jarvis.command をダブルクリックして起動してください。"
+echo "iPhone で使うときは、iphone.command をダブルクリックしてください。"

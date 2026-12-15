@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ジャービス</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ジャービス">
+<meta name="theme-color" content="#040a14">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#040a14;--panel:rgba(14,32,58,.62);--line:rgba(120,200,255,.22);--ink:#e8f5ff;--dim:#93b4cc;--hue:#39d0ff;--hue2:rgba(57,208,255,.16)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+input[type=range]{accent-color:var(--hue)}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New","Hiragino Sans",system-ui,sans-serif;overflow:hidden;
+ background-image:radial-gradient(ellipse at 50% 22%,var(--hue2),transparent 60%),linear-gradient(rgba(120,200,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,200,255,.05) 1px,transparent 1px);
+ background-size:auto,32px 32px,32px 32px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--hue);outline-offset:2px}
+#app{height:100dvh;max-width:680px;margin:0 auto;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;
+ padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 14px);gap:8px}
+header{display:flex;align-items:center;gap:10px}
+.brand{flex:1;display:flex;flex-direction:column;line-height:1.1}
+.brand b{font:700 21px/1.05 Orbitron,sans-serif;letter-spacing:.06em;color:var(--hue);text-shadow:0 0 14px var(--hue)}
+.brand span{font:500 12px Orbitron,sans-serif;color:var(--dim);letter-spacing:.08em}
+.seg{display:flex;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:0 12px;height:40px;font-size:14px;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--hue);color:#04101c;font-weight:700}
+.icon{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center;flex:none}
+.icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.stage{display:grid;justify-items:center;gap:2px}
+#orb{width:min(70vw,34dvh,330px);aspect-ratio:1;display:block;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#state{margin:0;font:500 13px Orbitron,"Zen Kaku Gothic New",sans-serif;letter-spacing:.12em;color:var(--hue)}
+#log{overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px;scroll-behavior:smooth;mask-image:linear-gradient(transparent,#000 18px)}
+.m{max-width:88%;padding:9px 13px;border-radius:16px;background:var(--panel);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere}
+.m small{display:block;font:700 11px Orbitron,"Zen Kaku Gothic New",sans-serif;letter-spacing:.08em;color:var(--c,var(--hue));margin-bottom:2px}
+.m.you{align-self:flex-end;background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12)}
+.m.sys{align-self:center;font-size:13px;color:var(--dim);background:none;border:0;text-align:center}
+.m .links{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.m .links a{font-size:13px;color:var(--c,var(--hue));border:1px solid var(--line);border-radius:12px;padding:4px 10px;text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m .links a.go{background:var(--c,var(--hue));color:#04101c;font-weight:700;padding:8px 14px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chips button,#timers button{flex:none;height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--panel);font-size:14px;white-space:nowrap}
+#timers{display:flex;gap:8px;flex-wrap:wrap}
+#timers:empty{display:none}
+#timers button{border-color:var(--hue);color:var(--hue);font-family:Orbitron,sans-serif}
+form.bar{display:flex;gap:8px;align-items:center}
+#q{flex:1;height:48px;border-radius:24px;border:1px solid var(--line);background:rgba(6,16,30,.85);padding:0 18px;font-size:16px}
+#q::placeholder{color:#6f8fa8}
+.bar .icon{width:48px;height:48px}
+#send{background:var(--hue);border-color:var(--hue);color:#04101c}
+#mic.on{background:#ff4d6d;border-color:#ff4d6d;color:#fff}
+.hint{margin:0;text-align:center;font-size:12px;color:var(--dim)}
+/* drawer */
+#drawer{position:fixed;inset:0;z-index:5;background:rgba(2,6,12,.6);display:flex;justify-content:flex-end}
+#drawer[hidden]{display:none}
+.sheet{width:min(100%,440px);height:100%;background:#071426;border-left:1px solid var(--line);display:flex;flex-direction:column;
+ padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 16px) 16px;gap:12px}
+.sheet header h2{flex:1;margin:0;font:700 17px Orbitron,"Zen Kaku Gothic New",sans-serif;letter-spacing:.06em;color:var(--hue)}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:none;font-size:14px;color:var(--dim)}
+.tabs button[aria-selected=true]{background:var(--hue);color:#04101c;border-color:var(--hue);font-weight:700}
+.pane{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px}
+.add{display:flex;gap:8px}
+.add input,.pane input,.pane select{height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(6,16,30,.85);padding:0 12px;font-size:16px}
+.add input{flex:1}
+.add input.n{flex:0 0 64px;text-align:center}
+.add button,.pane .btn{height:44px;border-radius:12px;border:1px solid var(--hue);background:var(--hue);color:#04101c;font-weight:700;padding:0 14px}
+ul.items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.items li{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+ul.items li span{flex:1;overflow-wrap:anywhere}
+ul.items li em{font-style:normal;font-size:13px;color:var(--hue);white-space:nowrap}
+ul.items li button{width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--dim);font-size:20px}
+.empty{color:var(--dim);font-size:14px;margin:4px 2px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dim)}
+.note{font-size:13px;color:var(--dim);line-height:1.6;margin:0}
+.note b{color:var(--ink)}
+@media (prefers-reduced-motion:reduce){#log{scroll-behavior:auto}}
+#gate{position:fixed;inset:0;z-index:9;background:var(--bg);display:grid;place-items:center;padding:24px}
+.gatebox{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;width:min(100%,320px)}
+.gatebox b{font:700 28px Orbitron,sans-serif;letter-spacing:.06em;color:var(--hue);text-shadow:0 0 14px var(--hue)}
+.gatebox p{margin:0;color:var(--dim)}
+.gatebox input{width:100%;height:60px;border-radius:16px;border:1px solid var(--line);background:rgba(6,16,30,.85);text-align:center;font:700 30px Orbitron,sans-serif;letter-spacing:.3em}
+.gatebox button{width:100%;height:52px;border-radius:16px;border:0;background:var(--hue);color:#04101c;font-weight:700;font-size:17px}
+.gatebox .err{color:#ff7a8a;min-height:1.5em}
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <div class="brand"><b id="tag">J.A.R.V.I.S.</b><span id="clock">--:--</span></div>
+    <div class="seg" role="group" aria-label="話す相手">
+      <button id="bJ" aria-pressed="true">ジャービス</button><button id="bI" aria-pressed="false">アイリス</button>
+    </div>
+    <button class="icon" id="bMenu" aria-label="リストと設定"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  </header>
+  <section class="stage">
+    <canvas id="orb" aria-label="アシスタントの球。話している途中にタップすると止まります"></canvas>
+    <p id="state">STANDBY</p>
+  </section>
+  <section id="log" aria-live="polite"></section>
+  <div class="chips" id="chips"></div>
+  <div>
+    <form class="bar" id="f">
+      <input id="q" enterkeyhint="send" autocomplete="off" placeholder="話しかける">
+      <button class="icon" id="send" aria-label="送る"><svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"/></svg></button>
+    </form>
+    <p class="hint">キーボードのマイクで話しても送れます。球をタップすると話すのを止めます</p>
+  </div>
+</main>
+
+<div id="drawer" hidden>
+  <div class="sheet" role="dialog" aria-label="リストと設定">
+    <header><h2>LISTS</h2><button class="icon" id="bClose" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="pane" id="pane"></div>
+  </div>
+</div>
+
+<div id="gate" hidden>
+  <form class="gatebox" id="gf">
+    <b>J.A.R.V.I.S.</b>
+    <p>Mac の画面に出ている<br>6けたの合言葉を入れてください</p>
+    <input id="key" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" aria-label="合言葉">
+    <button>つなぐ</button>
+    <p class="err" id="gerr"></p>
+  </form>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+
+/* ---------- 二人のアシスタント (順番は Mac の jarvis.py と同じ) ---------- */
+const A = {
+  jarvis: { id: "jarvis", k: 0, name: "ジャービス", tag: "J.A.R.V.I.S.", hue: "#39d0ff", glow: "rgba(57,208,255,.16)",
+    voiceRe: /Otoya|Hattori|Ichiro|Keita|Daichi|Male|男性/i, pitch: 0.8 },
+  iris: { id: "iris", k: 1, name: "アイリス", tag: "I.R.I.S.", hue: "#ff5fa2", glow: "rgba(255,95,162,.16)",
+    voiceRe: /Kyoko|O-ren|Sayaka|Nanami|Haruka|Female|女性/i, pitch: 1.1 }
+};
+const K = ["jarvis", "iris"];
+let who = "jarvis";
+let tab = "shopping", L = { shopping: [], todo: [], dates: [] };
+
+/* ---------- この iPhone の設定 ---------- */
+const S = { rate: 1.05, voice: "on", vj: "", vi: "" };
+let KEY = "";
+try { Object.assign(S, JSON.parse(localStorage.getItem("jv-set") || "{}")); KEY = localStorage.getItem("jv-key") || ""; } catch (e) {}
+function saveS() { try { localStorage.setItem("jv-set", JSON.stringify(S)); } catch (e) {} }
+
+/* ---------- Mac とのやりとり ---------- */
+async function api(path, body) {
+  const r = await fetch(path, { method: body === undefined ? "GET" : "POST", cache: "no-store",
+    headers: { "Content-Type": "application/json", "X-Key": KEY }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (r.status === 401) { gate(true); throw { code: "key" }; }
+  if (r.status === 429) throw { code: "wait" };
+  if (!r.ok) throw { code: "http" };
+  return r;
+}
+function gate(show, err) {
+  $("#gate").hidden = !show; $("#gerr").textContent = err || "";
+  if (show) setTimeout(() => $("#key").focus(), 50);
+}
+$("#gf").addEventListener("submit", async e => {
+  e.preventDefault(); unlock();
+  KEY = $("#key").value.trim();
+  try {
+    await api("/hello", {});
+    try { localStorage.setItem("jv-key", KEY); } catch (e2) {}
+    gate(false); hello();
+  } catch (e2) { gate(true, e2.code === "wait" ? "間違いが続いたので、1分待ってからもう一度どうぞ" : e2.code === "key" ? "合言葉がちがいます" : "Mac につながりません"); }
+});
+
+/* ---------- 声 ---------- */
+const hasNative = "speechSynthesis" in window;
+let voices = [], sgen = 0, chain = Promise.resolve(), pending = 0, ac = null;
+function loadVoices() { if (!hasNative) return; voices = speechSynthesis.getVoices().filter(v => /^ja/i.test(v.lang)); if (tab === "settings") renderPane(); }
+if (hasNative) { loadVoices(); speechSynthesis.addEventListener && speechSynthesis.addEventListener("voiceschanged", loadVoices); }
+function voiceFor(a) {
+  const name = a.id === "jarvis" ? S.vj : S.vi;
+  return voices.find(v => v.name === name) || voices.find(v => a.voiceRe.test(v.name)) || voices.find(v => /Kyoko/.test(v.name)) || voices[0] || null;
+}
+function unlock() {
+  try { if (hasNative) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) {}
+}
+function speakOne(text, a) {
+  paint(a);
+  if (S.voice === "off" || !hasNative || !text.trim()) return Promise.resolve();
+  return new Promise(res => {
+    const rate = +S.rate || 1, u = new SpeechSynthesisUtterance(text);
+    u.lang = "ja-JP"; const v = voiceFor(a); if (v) u.voice = v;
+    u.rate = rate; u.pitch = v && a.voiceRe.test(v.name) ? 1 : a.pitch;
+    let done = false; const fin = () => { if (!done) { done = true; clearTimeout(to); res(); } };
+    const to = setTimeout(fin, 4000 + text.length * 260 / rate);
+    u.onend = fin; u.onerror = fin;
+    speechSynthesis.speak(u);
+  });
+}
+function say(text, a) {
+  const g = sgen; pending++; setState();
+  const end = () => { pending--; if (!pending) paint(A[who]); setState(); };
+  chain = chain.then(() => g === sgen ? speakOne(text, a) : null).then(end, end);
+  return chain;
+}
+function hush() { sgen++; chain = Promise.resolve(); pending = 0; try { hasNative && speechSynthesis.cancel(); } catch (e) {} }
+function beep() {
+  if (!ac) return;
+  try { [0, .35, .7].forEach(t => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.0001, ac.currentTime + t); g.gain.exponentialRampToValueAtTime(.3, ac.currentTime + t + .02); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + t + .25); o.connect(g).connect(ac.destination); o.start(ac.currentTime + t); o.stop(ac.currentTime + t + .3); }); } catch (e) {}
+}
+
+/* ---------- 画面 ---------- */
+let thinking = false;
+function setState() { $("#state").textContent = thinking ? "THINKING" : pending ? "SPEAKING" : "STANDBY"; }
+function paint(a) { document.documentElement.style.setProperty("--hue", a.hue); document.documentElement.style.setProperty("--hue2", a.glow); }
+function applyWho() {
+  const a = A[who];
+  $("#bJ").setAttribute("aria-pressed", who === "jarvis");
+  $("#bI").setAttribute("aria-pressed", who === "iris");
+  $("#tag").textContent = a.tag; $("#q").placeholder = a.name + "に話しかける";
+  if (!pending) paint(a);
+}
+function msg(kind, text) {
+  const el = document.createElement("div"), a = A[kind];
+  el.className = "m " + (a ? "ai" : kind);
+  if (a) { el.style.setProperty("--c", a.hue); const s = document.createElement("small"); s.textContent = a.name; el.append(s); }
+  const body = document.createElement("span"); body.textContent = text; el.append(body);
+  const log = $("#log"); log.append(el);
+  while (log.children.length > 40) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+  return {
+    text,
+    set(t) { this.text = t; body.textContent = t; log.scrollTop = log.scrollHeight; },
+    link(url) {
+      if (!/^https?:\/\//i.test(url)) return;
+      let box = el.querySelector(".links"); if (!box) { box = document.createElement("div"); box.className = "links"; el.append(box); }
+      const l = document.createElement("a"); l.href = url; l.target = "_blank"; l.rel = "noopener"; l.className = "go";
+      let host = ""; try { host = new URL(url).hostname.replace(/^www\./, ""); } catch (e) {}
+      l.textContent = /youtube/.test(host) ? "YouTube で開く" : /spotify/.test(host) ? "Spotify で開く" : /google/.test(host) && /maps/.test(url) ? "地図で開く" : host + " を開く";
+      box.append(l); log.scrollTop = log.scrollHeight;
+    }
+  };
+}
+const WD = "日月火水木金土";
+function clock() { const d = new Date(); $("#clock").textContent = `${d.getMonth() + 1}/${d.getDate()} ${WD[d.getDay()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`; }
+clock(); setInterval(clock, 1000);
+
+/* ---------- 話しかける ---------- */
+let cgen = 0, running = false;
+const STOP = /^(ストップ|すとっぷ|止めて|とめて|終了|しゅうりょう|黙って|静かに|やめて)[。!！]*$/;
+function stopAll() {
+  cgen++; hush();
+  if (running) { running = false; api("/stop", {}).catch(() => {}); }
+  thinking = false; setState(); paint(A[who]);
+}
+async function ask(text) {
+  text = text.trim(); if (!text) return;
+  msg("you", text);
+  if (STOP.test(text)) { stopAll(); msg("sys", "止めました"); return; }
+  stopAll();
+  const g = ++cgen; running = true; thinking = true; setState();
+  let cur = null, curWho = who, got = false;
+  const on = o => {
+    if (g !== cgen) return;
+    if (o.t === "who") { who = K[o.who] || who; curWho = who; applyWho(); }
+    else if (o.t === "start") { cur = null; curWho = K[o.who] || who; }
+    else if (o.t === "s" && o.s) { got = true; thinking = false; if (!cur) cur = msg(curWho, ""); cur.set(cur.text + o.s); say(o.s, A[curWho]); }
+    else if (o.t === "link") { (cur || (cur = msg(curWho, "開くボタンです"))).link(o.url); }
+    else if (o.t === "error") { msg("sys", o.msg); got = true; }
+    else if (o.t === "stopped") { msg("sys", "止めました"); got = true; }
+    setState();
+  };
+  try {
+    const r = await api("/ask", { text, who: A[who].k });
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      if (g !== cgen) { rd.cancel().catch(() => {}); break; }
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); if (line.trim()) { try { on(JSON.parse(line)); } catch (e) {} } }
+    }
+    if (g === cgen && !got) msg("sys", "答えが返ってきませんでした。もう一度どうぞ");
+  } catch (e) {
+    if (g === cgen && e.code !== "key") msg("sys", e.code === "wait" ? "少し待ってから、もう一度どうぞ" : "Mac のジャービスにつながりません。Mac で iphone.command が動いているか、同じ Wi-Fi か確かめてください");
+  } finally {
+    if (g === cgen) { running = false; thinking = false; setState(); }
+  }
+}
+$("#f").addEventListener("submit", e => { e.preventDefault(); unlock(); const t = $("#q").value; $("#q").value = ""; ask(t); });
+$("#bJ").onclick = () => { stopAll(); who = "jarvis"; applyWho(); };
+$("#bI").onclick = () => { stopAll(); who = "iris"; applyWho(); };
+$("#orb").onclick = () => { unlock(); if (thinking || pending || running) { stopAll(); msg("sys", "止めました"); } else $("#q").focus(); };
+const CHIPS = ["おはよう", "今日の天気", "ニュースを3つ教えて", "買い物リストは？", "3分タイマー", "二人で話して", "拡張機能"];
+const LABEL = { "ニュースを3つ教えて": "ニュース", "買い物リストは？": "買い物リスト", "二人で話して": "二人で雑談" };
+for (const c of CHIPS) { const b = document.createElement("button"); b.textContent = LABEL[c] || c; b.onclick = () => { unlock(); ask(c); }; $("#chips").append(b); }
+
+/* ---------- タイマーなどのお知らせ (Mac から届く) ---------- */
+let last = -1;
+async function poll() {
+  if (document.hidden || !KEY || !$("#gate").hidden) return;
+  try {
+    const d = await (await api("/events?since=" + Math.max(0, last))).json();
+    if (last >= 0) for (const x of d.items) { const a = A[K[x.who]] || A.jarvis; beep(); msg(a.id, x.text); say(x.text, a); }
+    last = d.last;
+  } catch (e) {}
+}
+setInterval(poll, 2500);
+
+/* ---------- リストと設定 ---------- */
+const TABS = [["shopping", "買い物"], ["todo", "やること"], ["dates", "記念日"], ["settings", "設定"]];
+for (const [k, l] of TABS) { const b = document.createElement("button"); b.setAttribute("role", "tab"); b.dataset.k = k; b.textContent = l; b.onclick = () => { tab = k; renderPane(); }; $("#tabs").append(b); }
+async function loadLists() { try { L = await (await api("/lists")).json(); } catch (e) {} renderPane(); }
+async function putList(list, value) { L[list] = value; renderPane(); try { L = await (await api("/lists", { list, value })).json(); } catch (e) {} renderPane(); }
+$("#bMenu").onclick = () => { $("#drawer").hidden = false; renderPane(); loadLists(); };
+$("#bClose").onclick = () => { $("#drawer").hidden = true; };
+$("#drawer").onclick = e => { if (e.target.id === "drawer") $("#drawer").hidden = true; };
+function el(tag, props = {}, kids = []) { const x = document.createElement(tag); Object.assign(x, props); for (const k of kids) x.append(k); return x; }
+function until(x) { const t = new Date(); t.setHours(0, 0, 0, 0); let d = new Date(t.getFullYear(), x.m - 1, x.d); if (d < t) d = new Date(t.getFullYear() + 1, x.m - 1, x.d); return Math.round((d - t) / 864e5); }
+function renderPane() {
+  if ($("#drawer").hidden) return;
+  for (const b of $("#tabs").children) b.setAttribute("aria-selected", b.dataset.k === tab);
+  const p = $("#pane"); p.textContent = "";
+  if (tab === "shopping" || tab === "todo") {
+    const inp = el("input", { placeholder: tab === "shopping" ? "牛乳" : "レポートを出す", enterKeyHint: "done" });
+    const f = el("form", { className: "add" }, [inp, el("button", { textContent: "追加" })]);
+    f.onsubmit = e => { e.preventDefault(); const v = inp.value.trim(); if (v && !L[tab].includes(v)) putList(tab, [...L[tab], v]); inp.value = ""; };
+    p.append(f);
+    const items = (L[tab] || []).map(String);
+    if (!items.length) p.append(el("p", { className: "empty", textContent: tab === "shopping" ? "「牛乳を買い物リストに入れて」と話しかけても足せます。" : "「やることに洗濯を追加して」と話しかけても足せます。" }));
+    const ul = el("ul", { className: "items" });
+    items.forEach((x, i) => { const b = el("button", { textContent: "×", ariaLabel: x + "を消す" }); b.onclick = () => putList(tab, L[tab].filter((_, j) => j !== i)); ul.append(el("li", {}, [el("span", { textContent: x }), b])); });
+    p.append(ul);
+  } else if (tab === "dates") {
+    const n = el("input", { placeholder: "母の誕生日" }), mo = el("input", { className: "n", placeholder: "月", inputMode: "numeric" }), da = el("input", { className: "n", placeholder: "日", inputMode: "numeric" });
+    const f = el("form", { className: "add" }, [n, mo, da, el("button", { textContent: "追加" })]);
+    f.onsubmit = e => { e.preventDefault(); const x = { name: n.value.trim(), m: +mo.value, d: +da.value }; if (x.name && x.m >= 1 && x.m <= 12 && x.d >= 1 && x.d <= 31) putList("dates", [...L.dates.filter(y => y.name !== x.name), x]); };
+    p.append(f);
+    const list = (L.dates || []).filter(x => x && x.m && x.d).sort((a, b) => until(a) - until(b));
+    if (!list.length) p.append(el("p", { className: "empty", textContent: "「8月3日は私の誕生日って覚えて」と話しかけても覚えます。" }));
+    const ul = el("ul", { className: "items" });
+    for (const x of list) { const d = until(x); const b = el("button", { textContent: "×", ariaLabel: x.name + "を消す" }); b.onclick = () => putList("dates", L.dates.filter(y => y.name !== x.name)); ul.append(el("li", {}, [el("span", { textContent: `${x.name}  ${x.m}/${x.d}` }), el("em", { textContent: d ? `あと${d}日` : "今日！" }), b])); }
+    p.append(ul);
+  } else {
+    const vs = el("select");
+    for (const [v, l] of [["on", "声を出す"], ["off", "声を出さない"]]) vs.append(el("option", { value: v, textContent: l, selected: S.voice === v }));
+    vs.onchange = () => { S.voice = vs.value; saveS(); };
+    p.append(el("label", { className: "f" }, ["声", vs]));
+    const rate = el("input", { type: "range", min: "0.8", max: "1.4", step: "0.05", value: String(S.rate) });
+    rate.onchange = () => { S.rate = +rate.value; saveS(); };
+    p.append(el("label", { className: "f" }, ["話す速さ", rate]));
+    for (const [key, a] of [["vj", A.jarvis], ["vi", A.iris]]) {
+      const s = el("select"); s.append(el("option", { value: "", textContent: "おまかせ (" + ((voiceFor(a) || {}).name || "なし") + ")" }));
+      for (const v of voices) s.append(el("option", { value: v.name, textContent: v.name, selected: S[key] === v.name }));
+      s.onchange = () => { S[key] = s.value; saveS(); };
+      const test = el("button", { className: "btn", type: "button", textContent: "試しに話す" });
+      test.onclick = () => { unlock(); hush(); say(a.id === "jarvis" ? "ジャービスです。お役に立てることはありますか。" : "アイリスです。今日もよろしくね。", a); };
+      p.append(el("label", { className: "f" }, [a.name + "の声", s]), test);
+    }
+    const male = voices.some(v => A.jarvis.voiceRe.test(v.name));
+    const note = el("p", { className: "note" });
+    note.append(male ? "男の声が入っています。" : "iPhone に男の声が入っていないので、ジャービスは低めの声で代わりに話します。");
+    if (!male) { note.append(" 男の声にするには、"); note.append(el("b", { textContent: "設定 → アクセシビリティ → 読み上げコンテンツ → 声 → 日本語 → Otoya" })); note.append(" をダウンロードしてください。"); }
+    p.append(note);
+    p.append(el("p", { className: "note", textContent: "リストと記念日は Mac に保存されます。Mac のジャービスに話しかけても、同じリストが増えます。天気の場所は Mac の jarvis.py の HOME_CITY で決まります。" }));
+    const re = el("button", { className: "btn", type: "button", textContent: "合言葉を入れ直す" });
+    re.onclick = () => { $("#drawer").hidden = true; KEY = ""; try { localStorage.removeItem("jv-key"); } catch (e) {} $("#key").value = ""; gate(true); };
+    p.append(re);
+  }
+}
+
+/* ---------- 光る球 ---------- */
+const cv = $("#orb"), cx = cv.getContext("2d");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let W = 0, amp = 0, rot = 0;
+const ro = new ResizeObserver(() => { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; W = r.width; cv.width = W * d; cv.height = W * d; cx.setTransform(d, 0, 0, d, 0, 0); if (still.matches) frame(0); });
+ro.observe(cv);
+const dots = Array.from({ length: 70 }, (_, i) => ({ a: Math.random() * Math.PI * 2, r: .62 + Math.random() * .3, s: (.2 + Math.random() * .6) * (i % 2 ? 1 : -1), z: Math.random() }));
+function frame(ts) {
+  const t = ts / 1000, c = W / 2;
+  const hue = getComputedStyle(document.documentElement).getPropertyValue("--hue").trim() || "#39d0ff";
+  const target = thinking ? .5 : pending ? .35 + .35 * Math.abs(Math.sin(t * 9) * Math.sin(t * 3.7)) : .12 + .06 * Math.sin(t * 1.6);
+  amp += (target - amp) * .12; rot += thinking ? .04 : .006;
+  cx.clearRect(0, 0, W, W);
+  const g = cx.createRadialGradient(c, c, 0, c, c, c);
+  g.addColorStop(0, hue + "55"); g.addColorStop(.45, hue + "18"); g.addColorStop(1, "transparent");
+  cx.fillStyle = g; cx.fillRect(0, 0, W, W);
+  cx.strokeStyle = hue; cx.lineCap = "round";
+  [[.9, 1, .25, 6], [.78, -1.6, .45, 3], [.66, 2.3, .35, 9]].forEach(([r, sp, al, n]) => {
+    cx.globalAlpha = al; cx.lineWidth = 1.5;
+    for (let k = 0; k < n; k++) { const s = rot * sp + k * Math.PI * 2 / n; cx.beginPath(); cx.arc(c, c, c * r, s, s + Math.PI * 2 / n * .6); cx.stroke(); }
+  });
+  for (const d of dots) {
+    d.a += d.s * (thinking ? .03 : .006);
+    const rr = c * (d.r + amp * .12 * Math.sin(t * 3 + d.z * 6));
+    cx.globalAlpha = .35 + .5 * d.z; cx.fillStyle = hue;
+    cx.beginPath(); cx.arc(c + Math.cos(d.a) * rr, c + Math.sin(d.a) * rr, 1 + d.z * 1.6, 0, Math.PI * 2); cx.fill();
+  }
+  cx.globalAlpha = 1;
+  const core = c * (.3 + amp * .16);
+  const cg = cx.createRadialGradient(c, c, core * .1, c, c, core);
+  cg.addColorStop(0, "#ffffff"); cg.addColorStop(.35, hue); cg.addColorStop(1, hue + "00");
+  cx.fillStyle = cg; cx.beginPath(); cx.arc(c, c, core * 1.25, 0, Math.PI * 2); cx.fill();
+  if (!still.matches) requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- はじめ ---------- */
+function hello() { msg("jarvis", "ジャービスです。Mac につながりました。文字で送るか、キーボードのマイクで話しかけてください。"); poll(); }
+applyWho(); setState();
+if (!KEY) gate(true);
+else api("/hello", {}).then(hello, e => { if (e.code !== "key") msg("sys", "Mac のジャービスにつながりません。Mac で iphone.command が動いているか、同じ Wi-Fi か確かめてください"); });
+}
+</script>
+</body>
+</html>
