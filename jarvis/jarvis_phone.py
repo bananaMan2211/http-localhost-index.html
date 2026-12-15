@@ -12,6 +12,7 @@ import os
 import random
 import re
 import secrets
+import signal
 import socket
 import struct
 import subprocess
@@ -816,8 +817,57 @@ def firewall_hint():
         print("  「Python」または「python3」を「受信接続を許可」にしてください。")
 
 
+def stop_old_server():
+    """前に開いた iphone.command がまだ動いていたら止める。止めたら True"""
+    try:
+        pids = subprocess.run(["lsof", "-nP", f"-iTCP:{PORT}", "-sTCP:LISTEN", "-t"],
+                              capture_output=True, text=True, timeout=5).stdout.split()
+    except Exception:
+        return False
+    stopped = False
+    for pid in pids:
+        try:
+            cmd = subprocess.run(["ps", "-p", pid, "-o", "command="], capture_output=True, text=True, timeout=5).stdout
+            if "jarvis_phone.py" in cmd and int(pid) != os.getpid():
+                os.kill(int(pid), signal.SIGTERM)
+                stopped = True
+        except Exception:
+            pass
+    return stopped
+
+
+def open_server():
+    for i in range(2):
+        try:
+            return http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+        except OSError:
+            if i == 0 and stop_old_server():
+                print("前に開いた iphone.command が動いたままだったので、止めました。")
+                for _ in range(20):                 # 止まるまで少し待つ
+                    time.sleep(0.25)
+                    try:
+                        return http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+                    except OSError:
+                        pass
+    return None
+
+
+def _quit(*_):
+    raise KeyboardInterrupt
+
+
 def main():
     global HISTORY, BOARD, SPEECH
+    print("iPhone 用のジャービスを起動しています。少し待ってください。")
+    # ウィンドウを閉じたときや、新しく開きなおしたときにも、Claude を片づけて終わる
+    signal.signal(signal.SIGTERM, _quit)
+    signal.signal(signal.SIGHUP, _quit)
+    Handler.key = get_key()
+    server = open_server()
+    if server is None:
+        print(f"ポート {PORT} を、ほかのアプリが使っています。Mac を再起動してから、もう一度開いてください。")
+        sys.exit(1)
+    server.daemon_threads = True
     J.load_plugins(quiet=True)
     J.start_prefetch()
     try:
@@ -829,14 +879,7 @@ def main():
     SPEECH = Speech()
     BOARD = Board(J.SideBrain(limit=90))          # 学習とは別の Claude にして、待たされないようにする
     Handler.jarvis = jarvis
-    Handler.key = get_key()
     Handler.icon = make_icon()
-    try:
-        server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
-    except OSError:
-        print(f"ポート {PORT} が使われています。iphone.command がもう動いていないか、ほかのウィンドウを確かめてください。")
-        sys.exit(1)
-    server.daemon_threads = True
     print("")
     print("iPhone 用のジャービスが動いています。")
     print("iPhone を Mac と同じ Wi-Fi につないで、Safari でこれを開いてください:")
@@ -863,4 +906,13 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        print("")
+        print("うまく起動できませんでした。このウィンドウの文字を写真にとって、見せてください。")
+        sys.exit(1)
