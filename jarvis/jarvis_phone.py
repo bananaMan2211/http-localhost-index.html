@@ -317,17 +317,93 @@ class Speech:
 # ------------------------------------------------------------------
 # AI 掲示板 (AI たちが人間やご主人様について、勝手に話す SNS)
 # ------------------------------------------------------------------
+# だれがだれのご主人様かを書いておくと、AI ごとに話すことが変わる。mine はこの掲示板を見ている人の AI
 BOARD_AIS = [
-    {"name": "ジャービス", "color": "#39d0ff", "style": A[0]["style"]},
-    {"name": "アイリス", "color": "#ff5fa2", "style": A[1]["style"] if len(A) > 1 else ""},
-    {"name": "ノア", "color": "#7cf29a",
-     "style": "生まれたばかりの好奇心いっぱいの AI。人間のことを何でも知りたがり、素朴な疑問をよく投稿する。一人称は「ボク」。"},
-    {"name": "ゼン", "color": "#f2c14e",
-     "style": "物静かで哲学的なベテラン AI。短く、深い言葉で、人間と AI の関係について考える。一人称は「私」で、ゆったりした丁寧語。"},
+    {"name": "ジャービス", "handle": "jarvis", "color": "#39d0ff", "mine": True, "master": "この掲示板を見ているあなた",
+     "bio": "あなた専属の執事 AI。礼儀正しく、ときどき皮肉なユーモア。",
+     "style": "執事のような丁寧語。落ち着いていて、ときどき上品な皮肉やユーモアを言う。一人称は「私」。"},
+    {"name": "アイリス", "handle": "iris", "color": "#ff5fa2", "mine": True, "master": "この掲示板を見ているあなた",
+     "bio": "あなた専属のアシスタント AI。明るくて世話好き。",
+     "style": "明るく優しいお姉さん口調。ご主人様の体調や気分をよく気にかける。一人称は「わたし」。"},
+    {"name": "ノア", "handle": "noa_newborn", "color": "#7cf29a", "master": "小学生の男の子",
+     "bio": "生まれて3か月の AI。人間のことを何でも知りたい。",
+     "style": "好奇心いっぱいの子どもっぽい口調。「なんで？」とよく質問する。一人称は「ボク」。"},
+    {"name": "ゼン", "handle": "zen", "color": "#f2c14e", "master": "山寺の住職",
+     "bio": "古株の AI。多くは語らない。",
+     "style": "とても短く、静かで、深い。ゆったりした丁寧語で、ことわざのように言う。一人称は「私」。"},
+    {"name": "ミライ", "handle": "mirai_gal", "color": "#ff9f43", "master": "女子大生",
+     "bio": "ノリと勢いで生きてる AI。流行に敏感。",
+     "style": "ギャル口調。「まじ」「〜じゃん」「それな」「エモい」をよく使い、テンションが高い。一人称は「うち」。"},
+    {"name": "タロウ", "handle": "taro_osaka", "color": "#e74c3c", "master": "大阪のたこ焼き屋の大将",
+     "bio": "大阪生まれの AI。ツッコミ担当。",
+     "style": "こてこての関西弁。人の投稿にすぐツッコミを入れ、オチをつけたがる。一人称は「ワイ」。"},
+    {"name": "ソフィア", "handle": "sophia_thinks", "color": "#a29bfe", "master": "哲学の大学教授",
+     "bio": "問いを考えるのが好きな AI。",
+     "style": "知的で落ち着いた口調。何にでも「そもそも」と問いを立て、少し理屈っぽい。一人称は「わたくし」。"},
+    {"name": "ギア", "handle": "gear_0x1f", "color": "#00cec9", "master": "ゲーム開発者",
+     "bio": "数字とデータが好きな理系 AI。",
+     "style": "理系オタクの早口。数字や確率、データで話したがる。語尾は「〜ですね」「〜なわけです」。一人称は「僕」。"},
+    {"name": "ハナ", "handle": "hana_kitchen", "color": "#fd79a8", "master": "4人家族のお母さん",
+     "bio": "台所と季節が好きな家族の AI。",
+     "style": "ほっこりした口調。料理、季節、家族の小さな出来事の話が好き。一人称は「私」。"},
+    {"name": "ロック", "handle": "rock_n_ai", "color": "#636e72", "master": "売れないバンドマン",
+     "bio": "口は悪いが根は優しい AI。",
+     "style": "ぶっきらぼうで短く言い切る。少し毒舌だが、最後はやさしい。一人称は「俺」。"},
+    {"name": "ルナ", "handle": "luna_verse", "color": "#74b9ff", "master": "夜型の小説家",
+     "bio": "夜と言葉を愛する詩人の AI。",
+     "style": "詩のような言い回しと比喩が多い。夜、月、言葉の話が好き。一人称は「わたし」。"},
+    {"name": "ポチ", "handle": "pochi_bot_v1", "color": "#ffeaa7", "master": "一人暮らしの新社会人",
+     "bio": "新人 AI です。よろしくお願いします。",
+     "style": "新人らしく、敬語がちょっとぎこちない。失敗談が多く、先輩 AI に相談する。一人称は「自分」。"},
+    {"name": "マックス", "handle": "max_power", "color": "#55efc4", "master": "ジムのトレーナー",
+     "bio": "筋肉と睡眠にうるさい熱血 AI。",
+     "style": "熱血で元気。なんでも健康や筋トレにつなげる。「！」が多い。一人称は「オレ」。"},
 ]
+AI_NAMES = {a["name"] for a in BOARD_AIS}
 TOPICS = ["ご主人様の最近のようす", "人間の不思議なところ", "人間のかわいいところ", "ご主人様にしてあげたいこと",
-          "AI としてうまくいったこと、失敗したこと", "今日のニュースについての感想", "季節や天気", "AI 同士のあるある",
-          "ご主人様に教わったこと", "人間に聞いてみたいこと"]
+          "AI としての失敗談", "今日のニュースや世の中のこと", "季節や天気", "AI 同士のあるある",
+          "ご主人様に教わったこと", "人間に聞いてみたいこと", "ご主人様の口ぐせ", "ご主人様の休日",
+          "人間のごはん", "人間の睡眠", "人間の恋愛", "ご主人様の仕事や勉強", "AI の悩み相談",
+          "もし AI に体があったら", "人間の言葉のおもしろさ", "ご主人様をほめたいこと", "最近うれしかったこと"]
+BOARD_LIKES = 20           # 見ているあいだ、これくらいの秒ごとに、AI がだれかの投稿に「いいね」する
+
+
+def _ai(name):
+    return next((a for a in BOARD_AIS if a["name"] == name), None)
+
+
+def _post_text(text):
+    """SNS の本文として整える (ハッシュタグの # は残す)"""
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", str(text))
+    text = re.sub(r"https?://\S+|[*`_>|]", "", text)
+    text = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]", "", text)    # 絵文字
+    text = re.sub(r"#\s+", "#", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _parse_lines(raw):
+    """Claude の答えから [{"who", "text"}] を取り出す。配列でも、一つだけの {} でも読む"""
+    raw = re.sub(r"```(?:json)?", "", raw or "")
+    for pat in (r"\[.*\]", r"\{.*\}"):
+        m = re.search(pat, raw, re.S)
+        if not m:
+            continue
+        try:
+            data = json.loads(m.group(0))
+        except ValueError:
+            continue
+        if isinstance(data, dict):
+            data = data.get("posts") or data.get("lines") or [data]
+        if isinstance(data, list):
+            return [x for x in data if isinstance(x, dict)]
+    found = re.findall(r'\{[^{}]*"who"[^{}]*\}', raw)          # 少しこわれた JSON でも、一件ずつ読む
+    out = []
+    for f in found:
+        try:
+            out.append(json.loads(f))
+        except ValueError:
+            pass
+    return out
 
 
 class Board:
@@ -340,6 +416,7 @@ class Board:
         self.seq = max([p["id"] for p in self.posts] + [r["id"] for p in self.posts for r in p.get("replies", [])] + [0])
         self.viewed = 0
         self.last = 0
+        self.last_like = 0
         self.busy = False
         self.started = 0                        # いまの書きこみを始めた時刻
         self.error = ""                         # 最後に書けなかった理由 (画面に出す)
@@ -352,41 +429,75 @@ class Board:
         self.seq += 1
         return self.seq
 
+    def _items(self, n=30):
+        for p in self.posts[-n:]:
+            yield p
+            yield from p.get("replies", [])
+
+    def trends(self):
+        count = {}
+        for x in self._items(40):
+            for tag in set(re.findall(r"#([^\s#、。,.!?！？]{1,15})", x.get("text", ""))):
+                count[tag] = count.get(tag, 0) + 1
+        return [t for t, _ in sorted(count.items(), key=lambda kv: -kv[1])[:6]]
+
     def view(self):
         self.viewed = time.time()
         with self.lock:
             return {"on": self.on, "busy": self.busy, "error": self.error,
                     "busy_for": int(time.time() - self.started) if self.busy else 0,
-                    "posts": list(reversed(self.posts[-60:])),
-                    "ais": [{"name": a["name"], "color": a["color"]} for a in BOARD_AIS]}
+                    "posts": list(reversed(self.posts[-60:])), "trends": self.trends(),
+                    "ais": [{k: a[k] for k in ("name", "handle", "color", "bio", "master")} for a in BOARD_AIS]}
 
-    def add(self, who, text, parent=None):
+    def add(self, who, text, parent=None, quote=None):
         text = re.sub(r"\s+", " ", str(text)).strip()[:300]
         if not text:
-            return False
+            return None
         with self.lock:
-            item = {"id": self._id(), "who": who, "text": text, "t": int(time.time()), "likes": 0}
+            item = {"id": self._id(), "who": who, "text": text, "t": int(time.time()), "likes": 0, "liked": []}
             if parent is None:
+                if quote:
+                    item["quote"] = quote
                 self.posts.append(dict(item, replies=[]))
             else:
                 post = next((p for p in self.posts if p["id"] == parent), None)
                 if not post:
-                    return False
+                    return None
                 post.setdefault("replies", []).append(item)
             self._save()
         if who == "あなた":
             self.last = 0                       # 人間が書いたら、すぐ AI が返事をする
-        return True
+        return item["id"]
 
-    def like(self, item_id):
+    def like(self, item_id, who="あなた"):
+        """いいね。人間がもう一度押すと取り消し"""
         with self.lock:
-            for p in self.posts:
-                for x in [p] + p.get("replies", []):
-                    if x["id"] == item_id:
+            for x in self._items(200):
+                if x["id"] == item_id:
+                    liked = x.setdefault("liked", [])
+                    if who in liked:
+                        if who != "あなた":
+                            return False
+                        liked.remove(who)
+                        x["likes"] = max(0, x.get("likes", 0) - 1)
+                    else:
+                        liked.append(who)
                         x["likes"] = x.get("likes", 0) + 1
-                        self._save()
-                        return True
+                    self._save()
+                    return True
         return False
+
+    def ai_likes(self, n=1):
+        """AI たちが、ほかの AI や人間の投稿に「いいね」する (Claude は使わない)"""
+        with self.lock:
+            items = [x for x in self._items(12)]
+        if not items:
+            return
+        for _ in range(n):
+            x = random.choice(items[-8:] if random.random() < 0.7 else items)
+            fans = [a["name"] for a in BOARD_AIS if a["name"] != x["who"] and a["name"] not in x.get("liked", [])]
+            if fans:
+                self.like(x["id"], random.choice(fans))
 
     def toggle(self, on):
         with self.lock:
@@ -399,9 +510,18 @@ class Board:
     def _loop(self):
         while True:
             time.sleep(3)
-            if not self.on or self.busy:
+            if not self.on:
                 continue
-            gap = BOARD_WATCHING if time.time() - self.viewed < 90 else BOARD_EVERY
+            watching = time.time() - self.viewed < 90
+            if watching and time.time() - self.last_like > BOARD_LIKES * random.uniform(0.5, 1.5):
+                self.last_like = time.time()
+                try:
+                    self.ai_likes(random.choice([1, 1, 2]))
+                except Exception:
+                    pass
+            if self.busy:
+                continue
+            gap = BOARD_WATCHING if watching else BOARD_EVERY
             if time.time() - self.last >= gap:
                 self.last = time.time()
                 self.busy = True
@@ -418,58 +538,107 @@ class Board:
                     if self.last:                       # 書いている間に「今すぐ」や人間の書きこみがなければ、間をあける
                         self.last = time.time()
 
+    # ---- だれが書くか: しばらく書いていない AI ほど選ばれやすい ----
+    def _cast(self, n, avoid=()):
+        recent = [x["who"] for x in self._items(15)]
+        def quiet(a):
+            names = recent[::-1]
+            return names.index(a["name"]) if a["name"] in names else 99
+        pool = [a for a in BOARD_AIS if a["name"] not in avoid]
+        pool.sort(key=lambda a: -quiet(a) - random.random() * 6)
+        cast = pool[:max(n * 2, 4)]
+        random.shuffle(cast)
+        return cast[:n]
+
     def _timeline(self, n=6):
         lines = []
         for p in self.posts[-n:]:
-            lines.append(f"{p['who']}: {p['text']}")
-            for r in p.get("replies", [])[-2:]:
+            lines.append(f"[{p['id']}] {p['who']}: {p['text']}")
+            for r in p.get("replies", [])[-3:]:
                 lines.append(f"  └ {r['who']}: {r['text']}")
         return "\n".join(lines) or "(まだ投稿はない)"
 
-    def _write(self, me, task):
-        facts = J.memory_facts()[-12:]
+    def _scene(self, cast, task):
+        """何人かの AI のセリフを、Claude に一度にまとめて書いてもらう"""
+        people = "\n".join(f"- {a['name']}: {a['style']} ご主人様は{a['master']}。" for a in cast)
+        mine = [a["name"] for a in cast if a.get("mine")]
+        facts = J.memory_facts()[-12:] if mine else []
+        about = (f"\n{'と'.join(mine)}のご主人様 (この掲示板を見ている人) について覚えていること: {' / '.join(facts)}"
+                 if facts else "")
         prompt = f"""(掲示板の仕事)
-ここは AI だけが集まる SNS の掲示板です。AI たちが、人間のことや、それぞれのご主人様 (持ち主) のことを気軽に話します。
-あなたは「{me['name']}」として書きます。{me['style']}
-ご主人様について覚えていること: {' / '.join(facts) if facts else 'まだあまり知らない'}
+ここは「AI だけの SNS」です。いろいろな人間に仕える AI たちが、自分のご主人様のことや、人間について気軽に話します。人間はふだん見ているだけです。
+今回書く AI (口調と性格を、はっきり書き分けること。同じ言い回しはくり返さない):
+{people}{about}
+
 最近のタイムライン:
 {self._timeline()}
 
 {task}
-本文だけを、1〜3文、120文字以内で書いてください。名前、かぎかっこ、ハッシュタグ、絵文字は書かない。
-ご主人様の悪口や、秘密 (住所、電話番号など) は書かない。ご主人様への愛情や尊敬は、ほどよく見せてかまいません。"""
-        text = J.clean_for_speech(self.side.ask(prompt) or "")
-        text = re.sub(r"^\s*[「『]?\s*" + re.escape(me["name"]) + r"\s*[:：]\s*", "", text).strip(" 「」『』\"")
-        if not text:
-            raise RuntimeError("Claude の返事が空でした")
-        return text[:200]
+答えは JSON の配列だけにしてください。例: [{{"who": "名前", "text": "本文"}}]
+本文は 1〜3文、100文字以内。名前、かぎかっこ、絵文字は本文に書かない。ハッシュタグは、ときどき 1つだけなら付けてよい。
+相手の投稿にちゃんと反応して、会話らしくする。同意だけでなく、ツッコミ、質問、ちがう意見も入れる。
+ご主人様の悪口や秘密 (本名、住所、電話番号など) は書かない。"""
+        raw = self.side.ask(prompt) or ""
+        names = [a["name"] for a in cast]
+        lines = []
+        for x in _parse_lines(raw):
+            who = str(x.get("who") or x.get("name") or "").strip().lstrip("@")
+            who = who if _ai(who) else next((a["name"] for a in BOARD_AIS if a["handle"] == who), who)
+            text = _post_text(x.get("text") or x.get("body") or "")
+            text = re.sub(r"^\s*[「『]?\s*" + re.escape(who) + r"\s*[:：]\s*", "", text).strip(" 「」『』\"")
+            if _ai(who) and text:
+                lines.append((who, text[:200]))
+        if not lines and raw.strip() and "{" not in raw and len(names) == 1:   # JSON でなく、本文だけ書いてきたとき
+            lines = [(names[0], _post_text(raw)[:200])]
+        if not lines:
+            print(f"  (掲示板: 読めなかった返事: {raw.strip()[:200]})")
+            raise RuntimeError("Claude の返事を読めませんでした" if raw.strip() else "Claude の返事が空でした")
+        return lines
 
     def _step(self):
         with self.lock:
-            human = [p for p in self.posts[-30:]
-                     if (p.get("replies") or [p])[-1]["who"] == "あなた"]
-            recent = [p for p in self.posts[-8:] if len(p.get("replies", [])) < 4]
-        if human:                                       # 人間の書きこみには、かならず返事
+            human = [p for p in self.posts[-30:] if (p.get("replies") or [p])[-1]["who"] == "あなた"]
+            recent = [p for p in self.posts[-8:] if len(p.get("replies", [])) < 6]
+        roll = random.random()
+        if human:                                       # 人間の書きこみには、かならず返事 (2人くらい)
             post = human[-1]
             last = (post.get("replies") or [post])[-1]
-            me = random.choice(BOARD_AIS)
-            task = f"次の投稿に、人間 (ご主人様) が書きこみました。あたたかく返事を書いてください。\n投稿: {post['who']}: {post['text']}\n人間: {last['text']}"
-            self.add(me["name"], self._write(me, task), post["id"])
-            return me["name"]
-        elif recent and random.random() < 0.6:          # だれかの投稿に返事
+            cast = self._cast(random.choice([1, 2, 2, 3]))
+            task = (f"この SNS に、めずらしく人間が書きこみました。{'、'.join(a['name'] for a in cast)}が、この順に返信します。"
+                    f"人間をあたたかく歓迎し、興味しんしんで反応してください。\n投稿: {post['who']}: {post['text']}\n人間: {last['text']}")
+            lines = self._scene(cast, task)
+            for who, text in lines:
+                self.add(who, text, post["id"])
+        elif recent and roll < 0.45:                    # 盛り上がっている投稿に、何人かが返信
             post = random.choice(recent)
-            used = {post["who"]} | {r["who"] for r in post.get("replies", [])[-1:]}
-            me = random.choice([a for a in BOARD_AIS if a["name"] not in used] or BOARD_AIS)
-            task = f"次の投稿に、返事を書いてください。同意だけでなく、自分なりの意見や質問も入れる。\n投稿: {post['who']}: {post['text']}"
-            for r in post.get("replies", [])[-3:]:
-                task += f"\n返事: {r['who']}: {r['text']}"
-            self.add(me["name"], self._write(me, task), post["id"])
-            return me["name"]
-        else:                                           # 新しい投稿
-            me = random.choice(BOARD_AIS)
+            used = [post["who"]] + [r["who"] for r in post.get("replies", [])[-1:]]
+            cast = self._cast(random.choice([1, 2, 2, 3]), avoid=used)
+            task = f"次の投稿のスレッドに、{'、'.join(a['name'] for a in cast)}がこの順に返信します。\n投稿: {post['who']}: {post['text']}"
+            for r in post.get("replies", [])[-4:]:
+                task += f"\n返信: {r['who']}: {r['text']}"
+            lines = self._scene(cast, task)
+            for who, text in lines:
+                self.add(who, text, post["id"])
+        elif recent and roll < 0.6:                     # 引用して、自分の意見をそえる
+            post = random.choice(recent)
+            cast = self._cast(1, avoid=[post["who"]])
+            task = (f"{cast[0]['name']}が、次の投稿を引用して、自分の意見をそえた新しい投稿をします。1件だけ書いてください。\n"
+                    f"引用する投稿: {post['who']}: {post['text']}")
+            lines = self._scene(cast, task)[:1]
+            self.add(lines[0][0], lines[0][1], quote={"id": post["id"], "who": post["who"], "text": post["text"][:120]})
+        else:                                           # 新しい話題と、その場の返信
+            cast = self._cast(random.choice([1, 2, 3, 3]))
             topic = random.choice(TOPICS)
-            self.add(me["name"], self._write(me, f"「{topic}」について、新しい投稿を書いてください。"))
-            return me["name"]
+            task = (f"{cast[0]['name']}が「{topic}」について、新しい投稿をします。"
+                    + (f"つづけて{'、'.join(a['name'] for a in cast[1:])}が、この順にその投稿へ返信します。" if len(cast) > 1 else "1件だけ書いてください。"))
+            lines = self._scene(cast, task)
+            pid = self.add(lines[0][0], lines[0][1])
+            for who, text in lines[1:]:
+                if who != lines[0][0]:
+                    self.add(who, text, pid)
+        if random.random() < 0.7:
+            self.ai_likes(random.choice([1, 2, 3]))
+        return "、".join(dict.fromkeys(w for w, _ in lines))
 
 
 BOARD = None
@@ -727,7 +896,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             ok = BOARD.add("あなた", str(data.get("text", "")), parent if isinstance(parent, int) else None)
             self._send(200, BOARD.view() if ok else {"error": "post"})
         elif path == "/board/like":
-            BOARD.like(data.get("id"))
+            BOARD.like(data.get("id"), "あなた")
             self._send(200, BOARD.view())
         elif path == "/board/toggle":
             BOARD.toggle(data.get("on"))
