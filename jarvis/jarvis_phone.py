@@ -284,9 +284,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
     key = ""
     icon = b""
     misses = []
+    seen = set()
 
     def log_message(self, *a):
         pass
+
+    def handle(self):
+        try:
+            first = self.connection.recv(1, socket.MSG_PEEK)
+        except OSError:
+            return
+        if first == b"\x16":                            # https で来た。この Mac は http だけ
+            print(f"\033[31m{self.client_address[0]} から https で開こうとしました。"
+                  f"アドレスの最初を http:// にしてください (s はつけません)\033[0m")
+            return
+        super().handle()
 
     def _send(self, code, body, kind="application/json; charset=utf-8", extra=None):
         if isinstance(body, (dict, list)):
@@ -311,6 +323,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if secrets.compare_digest(self.headers.get("X-Key", ""), self.key):
             return True
         Handler.misses.append(now)
+        if self.headers.get("X-Key"):
+            print(f"{self.client_address[0]} が入れた合言葉がちがいました")
         self._send(401, {"error": "key"})
         return False
 
@@ -326,6 +340,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path in ("/", "/index.html"):
+            ip = self.client_address[0]
+            if ip not in Handler.seen:
+                Handler.seen.add(ip)
+                print(f"\033[32m{ip} からつながりました\033[0m")
             with open(PAGE, "rb") as fp:
                 self._send(200, fp.read(), "text/html; charset=utf-8")
         elif path == "/icon.png":
@@ -398,12 +416,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
 def addresses():
     out = []
     if J.IS_MAC:
-        try:
-            name = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True, timeout=3).stdout.strip()
-            if name:
-                out.append(f"{name}.local")
-        except Exception:
-            pass
         for dev in ("en0", "en1"):
             try:
                 ip = subprocess.run(["ipconfig", "getifaddr", dev], capture_output=True, text=True, timeout=3).stdout.strip()
@@ -411,6 +423,13 @@ def addresses():
                     out.append(ip)
             except Exception:
                 pass
+    if J.IS_MAC:
+        try:
+            name = subprocess.run(["scutil", "--get", "LocalHostName"], capture_output=True, text=True, timeout=3).stdout.strip()
+            if name:
+                out.append(f"{name}.local")
+        except Exception:
+            pass
     if not out:
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -420,6 +439,25 @@ def addresses():
         except OSError:
             out.append("localhost")
     return out
+
+
+def firewall_hint():
+    """Mac のファイアウォールが iPhone からの接続を止めていそうなら、直し方を出す"""
+    if not J.IS_MAC:
+        return
+    fw = "/usr/libexec/ApplicationFirewall/socketfilterfw"
+    try:
+        state = subprocess.run([fw, "--getglobalstate"], capture_output=True, text=True, timeout=3).stdout
+        block = subprocess.run([fw, "--getblockall"], capture_output=True, text=True, timeout=3).stdout
+    except Exception:
+        return
+    if re.search(r"block all.*(enabled|on)|すべて.*ブロック", block, re.I | re.S):
+        print("\033[31m注意: Mac のファイアウォールが「外からの接続をすべてブロック」になっています。\033[0m")
+        print("  システム設定 → ネットワーク → ファイアウォール → オプション で、それをオフにしてください。")
+    elif re.search(r"enabled|State = [12]", state, re.I):
+        print("Mac のファイアウォールがオンです。iPhone からつながらないときは:")
+        print("  システム設定 → ネットワーク → ファイアウォール → オプション で、")
+        print("  「Python」または「python3」を「受信接続を許可」にしてください。")
 
 
 def main():
@@ -433,14 +471,23 @@ def main():
     Handler.jarvis = jarvis
     Handler.key = get_key()
     Handler.icon = make_icon()
-    server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    try:
+        server = http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    except OSError:
+        print(f"ポート {PORT} が使われています。iphone.command がもう動いていないか、ほかのウィンドウを確かめてください。")
+        sys.exit(1)
     server.daemon_threads = True
     print("")
     print("iPhone 用のジャービスが動いています。")
     print("iPhone を Mac と同じ Wi-Fi につないで、Safari でこれを開いてください:")
     for a in addresses():
         print(f"    http://{a}:{PORT}")
+    print("  (上の数字のアドレスがおすすめです。最初の http:// も入れてください)")
     print(f"合言葉 (最初の1回だけ入れます): {Handler.key}")
+    print("")
+    print(f"Mac の Safari で http://localhost:{PORT} を開いて画面が出れば、Mac 側は動いています。")
+    print("iPhone がつながると、ここに「つながりました」と出ます。")
+    firewall_hint()
     print("止めるときは、このウィンドウを閉じてください。")
     print("")
     try:
