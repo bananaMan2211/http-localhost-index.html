@@ -74,7 +74,7 @@ body.play #pad b{font-size:clamp(24px,7vw,34px);color:var(--ink)}
 body.play #pad.hit{transform:scale(.98);background:color-mix(in srgb,var(--acc) 18%,var(--card))}
 body.play #pad .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 body.play #pad small{font-size:12px;opacity:.8;margin-top:6px}
-body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
+body.play #pad .row button{min-height:44px;padding:0 12px;font-size:14px}
 @media(max-width:430px){body.play #sgp{display:none}}
 @media(orientation:landscape) and (max-height:540px){
   body.play #play{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);gap:0}
@@ -106,6 +106,31 @@ body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
 #news li{margin:6px 0;line-height:1.5}
 #news .old{font-size:14px;color:var(--sub);margin:-6px 0 16px}
 #news-ok{width:100%;background:var(--acc);color:#fff}
+.stage{position:relative}
+#toast{position:absolute;left:50%;bottom:12px;width:max-content;max-width:90%;transform:translate(-50%,16px);opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;background:rgba(20,10,30,.85);color:#fff;font-weight:800;font-size:15px;line-height:1.4;text-align:center;border-radius:16px;padding:7px 16px}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+.box{margin-top:30px;background:var(--card);border:3px solid var(--edge);border-radius:20px;padding:16px clamp(14px,3vw,24px)}
+.sec-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.sec-top h2{margin:0}
+.recs-list{list-style:none;margin:0;padding:0}
+.recs-list li{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 6px;border-top:2px dashed color-mix(in srgb,var(--edge) 18%,transparent)}
+.recs-list li:first-child{border-top:0}
+.recs-list li.none{display:block;color:var(--sub)}
+.recs-list .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--bg)}
+.recs-list li:nth-child(1) .n{background:#ffcf3a;color:#3b2216}
+.recs-list b{display:block}
+.recs-list small{display:block;color:var(--sub);font-size:13px}
+.recs-list .pt{font-weight:800;font-size:20px;color:var(--acc);font-variant-numeric:tabular-nums}
+.recs-list li.new{background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:12px}
+.sub-note{color:var(--sub);margin:8px 0 0;font-size:14px}
+.mis-list{list-style:none;padding:0}
+.mis-list li{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:10px 14px;border:3px solid transparent}
+.mis-list li.ok{border-color:var(--acc)}
+.mis-list .m{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--bg);color:var(--sub)}
+.mis-list li.ok .m{background:#ffd23f;color:#3b2216}
+.mis-list b{display:block}
+.mis-list small{display:block;color:var(--sub);font-size:14px;line-height:1.45}
 @media(max-height:500px){#news{width:min(600px,calc(100vw - 32px));padding:12px 20px}#news h2{font-size:20px;margin:4px 0 0}.news-v{margin-bottom:4px}#news ul{margin-bottom:8px}#news li{margin:2px 0}#news .old{margin:-2px 0 10px}#news-ok{min-height:42px}}
 </style>
 </head>
@@ -125,6 +150,7 @@ body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
   <section id="play">
     <div class="stage" id="stage" aria-label="ゲーム画面。タップでジャンプ">
       <canvas id="cv"></canvas>
+      <div id="toast" role="status" aria-live="polite"></div>
     </div>
 
     <div class="bar">
@@ -132,13 +158,14 @@ body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
       <button id="full" type="button">全画面であそぶ</button>
       <button id="bgm" type="button" aria-pressed="true">BGM オン</button>
       <button id="snd" type="button" aria-pressed="true">効果音 オン</button>
+      <button id="share" type="button">記録をシェア</button>
       <button id="ver" type="button">アップデート情報</button>
     </div>
 
     <div id="pad" aria-hidden="true">
       <b>タップでジャンプ</b>
       <span>画面のどこをタップしてもOK。空中でもう一回で 2 段ジャンプ。</span>
-      <span class="row"><button id="bgm2" type="button" aria-pressed="true">BGM オン</button><button id="snd2" type="button" aria-pressed="true">効果音 オン</button></span>
+      <span class="row"><button id="bgm2" type="button" aria-pressed="true">BGM オン</button><button id="snd2" type="button" aria-pressed="true">効果音 オン</button><button id="share2" type="button">シェア</button></span>
       <small id="padver"></small>
     </div>
   </section>
@@ -148,6 +175,12 @@ body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
     <p id="rk-st" class="rk-st">ランキングを読みこみ中</p>
     <ol id="rk" class="rk"></ol>
     <p class="rk-note">自己ベストを超えたときだけ記録が送られます。記録は、このページを開ける人全員に名前つきで表示されます。</p>
+  </section>
+
+  <section class="box" aria-labelledby="rec-h">
+    <h2 id="rec-h">じぶんの記録 TOP5</h2>
+    <ol id="recs" class="recs-list"></ol>
+    <p class="sub-note">この端末の中だけに保存されます。</p>
   </section>
 
   <fieldset id="pick">
@@ -161,6 +194,9 @@ body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
   <h2>アイテム</h2>
   <p class="note-i">シャボン玉に入って時々ながれてくる。さわると取れる。</p>
   <div class="grid items" id="items"></div>
+
+  <div class="sec-top"><h2 id="mis-h">ミッション</h2><span class="pill" id="mis-n"></span></div>
+  <ul class="grid mis-list" id="mis" aria-labelledby="mis-h"></ul>
 
   <section class="how">
     <div><h3>タップでジャンプ</h3><p>画面かボタンをタップ。パソコンならスペースキーか ↑ キー。空中でもう一回押すと 2 段ジャンプ。</p></div>
@@ -195,7 +231,12 @@ const CHARS = [
   { id: 'mochi', name: 'もち',   desc: 'バランスがいい',       r: 22, g: 2200, j: 760, j2: 660, n: 2 },
   { id: 'mame',  name: 'まめ',   desc: '小さくて当たりにくい', r: 16, g: 2300, j: 720, j2: 620, n: 2 },
   { id: 'purin', name: 'ぷりん', desc: '3 段ジャンプできる',   r: 22, g: 2300, j: 650, j2: 600, n: 3 },
-  { id: 'wata',  name: 'わたげ', desc: 'ふわふわ長く飛ぶ',     r: 22, g: 1350, j: 600, j2: 520, n: 2 }
+  { id: 'wata',  name: 'わたげ', desc: 'ふわふわ長く飛ぶ',     r: 22, g: 1350, j: 600, j2: 520, n: 2 },
+  // ひみつキャラ: lock の条件をみたすと使える。shield=ハートを持ってスタート starX=星の点の倍率
+  { id: 'kuri',  name: 'くり',   desc: 'ハートを 1 つ持ってスタート', r: 21, g: 2250, j: 740, j2: 640, n: 2, shield: true,
+    lock: { t: 'ボスを 1 体たおす', ok: () => reached >= 1 } },
+  { id: 'kira',  name: 'きらり', desc: '星の点が 2 倍',               r: 20, g: 2200, j: 750, j2: 650, n: 2, starX: 2,
+    lock: { t: 'ミッションを 6 個たっせいする', ok: () => done.size >= 6 } }
 ];
 // ステージ: ground=地面の障害物 fly=空の敵 deco=背景の木 wx=天気
 const STAGES = [
@@ -257,7 +298,7 @@ const wrap = (v, m) => ((v % m) + m) % m;
 let st = 'title', t = 0, overAt = 0, scroll = 0, spd = 0, dist = 0, stars = 0, score = 0, best = 0, gap = 0, shake = 0, fade = 0;
 let obs = [], coins = [], parts = [], shown = -1, sound = true;
 let ci = 0, s0 = 0, stg = 0, reached = 0, banner = null;
-let items = [], pops = [], itemCd = 0, bonus = 0, shield = false, hurt = 0;
+let items = [], pops = [], itemCd = 0, bonus = 0, shield = false, hurt = 0, runBoss = 0, runSmash = 0, recMsg = '';
 let boss = null, proj = [], pstars = [], shots = [], stageStart = 0, bossLoop = 0, paused = false;
 const buzz = ms => { try { navigator.vibrate?.(ms); } catch (e) {} };
 const eff = { inv: 0, mag: 0, wing: 0 };
@@ -377,6 +418,7 @@ function reset() {
   spd = CONFIG.startSpeed + s0 * CONFIG.stageSpeed; dist = 0; stars = 0; score = 0; obs = []; coins = []; parts = [];
   items = []; pops = []; itemCd = 1400; bonus = 0; shield = false; hurt = 0; eff.inv = eff.mag = eff.wing = 0;
   boss = null; proj = []; pstars = []; shots = []; stageStart = 0; bossLoop = 0;
+  shield = !!ch.shield; runBoss = 0; runSmash = 0; recMsg = '';
   stg = s0; banner = null; gap = 420; P.r = ch.r; P.y = GY - P.r; P.vy = 0; P.jumps = 0; P.sq = 0; P.dead = false;
   sgEl.textContent = stg + 1;
 }
@@ -389,7 +431,11 @@ function jump() {
   if (P.jumps > 1) puff(P.x, P.y + P.r, 6, '#ffffff');
 }
 
-function begin() { audio(); reset(); st = 'play'; pick.disabled = true; jump(); }
+function begin() {
+  audio(); reset(); st = 'play'; pick.disabled = true; jump();
+  played.add(CHARS[ci].id); save('mochiPlayed', JSON.stringify([...played]));
+  if (CHARS.every(c => played.has(c.id))) award('allch');
+}
 function press() {
   if (paused) { paused = false; return; }
   if (st === 'title') begin();
@@ -434,6 +480,7 @@ function die() {
   puff(P.x, P.y, 18, '#ffd0dc');
   beep(300, .4, 'sawtooth', 60, .1); buzz(120);
   if (score > best) { best = score; save('mochiBest', best); }
+  save('mochiStarsAll', totalStars); addRec(); checkUnlocks();
   rankMsg = ''; submit(score, stars, stg, CHARS[ci].id);
 }
 
@@ -443,6 +490,8 @@ function take(it) {
   it.got = true;
   const def = ITEMS.find(d => d.id === it.k);
   if (it.k === 'heart') shield = true; else eff[it.k] = def.time;
+  itemSeen.add(it.k); save('mochiItemSeen', JSON.stringify([...itemSeen]));
+  if (ITEMS.every(d => itemSeen.has(d.id))) award('items');
   pop(def.name + '！', '#ffffff');
   [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => beep(f, .09, 'square', f * 1.2, .05), i * 60));
   for (let i = 0; i < 14; i++) parts.push({ x: it.x, y: it.y, vx: rnd(-200, 200), vy: rnd(-240, 60), l: .5, m: .5, c: `hsl(${i * 26},90%,65%)`, r: 3 });
@@ -452,7 +501,7 @@ function smash(o, pts) {
   o.broken = true;
   const x = o.k === 'proj' ? o.x : o.x + o.w / 2, y = o.k === 'proj' ? o.y : o.k === 'fly' ? flyY(o) : o.y + o.h / 2;
   for (let i = 0; i < 12; i++) parts.push({ x, y, vx: rnd(60, 320), vy: rnd(-320, -40), l: .6, m: .6, c: i % 2 ? '#ffffff' : '#ffd23f', r: rnd(3, 6) });
-  if (pts) { bonus += 20; pops.push({ text: '+20', c: '#ffd23f', x, y: y - 20, l: .9 }); beep(200, .12, 'square', 900, .07); }
+  if (pts) { runSmash++; if (runSmash >= 5) award('smash5'); bonus += 20; pops.push({ text: '+20', c: '#ffd23f', x, y: y - 20, l: .9 }); beep(200, .12, 'square', 900, .07); }
 }
 
 // ぶつかったとき。true ならゲームオーバー
@@ -460,7 +509,7 @@ function bump(o) {
   if (o.broken) return false;
   if (eff.inv > 0) { smash(o, true); return false; }
   if (hurt > 0) return false;
-  if (shield) { shield = false; hurt = 1.2; shake = .2; smash(o, false); pop('ハートが守った！', '#ff5a8a'); beep(520, .25, 'triangle', 260, .1); return false; }
+  if (shield) { shield = false; hurt = 1.2; shake = .2; smash(o, false); pop('ハートが守った！', '#ff5a8a'); award('heart'); beep(520, .25, 'triangle', 260, .1); return false; }
   die(); return true;
 }
 
@@ -523,6 +572,7 @@ function hitBoss() {
   beep(140, .25, 'sawtooth', 70, .1);
   if (b.hp <= 0) {
     b.dying = 1.6; proj = []; pstars = []; shots = [];
+    runBoss++; award('boss1'); if (runBoss >= 3) award('boss3');
     const pts = BOSS_POINT * (b.i + 1);
     bonus += pts; pops.push({ text: `+${pts}`, c: '#ffe14d', x: b.x - 40, y: b.y - 90, l: 1.6 });
     [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => beep(f, .18, 'square', f, .07), 300 + k * 140));
@@ -535,7 +585,7 @@ function endBoss() {
   stageStart = Math.floor(dist / 20); gap = 500; itemCd = 0;
   if (stg < last) nextStage(stg + 1);
   else {
-    bossLoop++; fade = .8;
+    bossLoop++; fade = .8; award('clear');
     banner = { text: 'ボスをたおした！', sub: bossLoop === 1 ? '全ステージクリア！まだまだ続くよ' : `${bossLoop} 回目のクリア！`, t: 3 };
   }
 }
@@ -543,7 +593,7 @@ function endBoss() {
 function nextStage(si) {
   stg = si; fade = .8; sgEl.textContent = si + 1;
   const isNew = si > reached;
-  if (isNew) { reached = si; save('mochiStage', si); renderStages(); }
+  if (isNew) { reached = si; save('mochiStage', si); renderStages(); checkUnlocks(); }
   banner = { text: `ステージ ${si + 1}　${STAGES[si].name}`, sub: isNew ? 'スタート地点に追加！' : '', t: 2.6 };
   [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, .14, 'square', f, .06), i * 110));
 }
@@ -581,7 +631,10 @@ function update(dt) {
     obs = obs.filter(o => o.x + o.w > -80);
     coins = coins.filter(c => c.x > -40 && !c.got);
     for (const c of coins) if ((c.x - P.x) ** 2 + (c.y - P.y) ** 2 < (P.r + 14) ** 2) {
-      c.got = true; stars++; beep(988, .08, 'square', 1318, .06); setTimeout(() => beep(1318, .1, 'square', 1760, .05), 70);
+      c.got = true; stars++; totalStars++;
+      if (stars >= 30) award('star30');
+      if (totalStars >= 1000) award('star1000');
+      beep(988, .08, 'square', 1318, .06); setTimeout(() => beep(1318, .1, 'square', 1760, .05), 70);
       for (let i = 0; i < 8; i++) parts.push({ x: c.x, y: c.y, vx: rnd(-150, 150), vy: rnd(-200, 80), l: .45, m: .45, c: '#ffd23f', r: 3 });
     }
     for (const o of obs) {
@@ -591,7 +644,8 @@ function update(dt) {
     obs = obs.filter(o => !o.broken);
     if (boss && st === 'play') updBoss(dt);
     const ds = Math.floor(dist / 20);
-    score = ds + stars * CONFIG.starPoint + bonus;
+    score = ds + stars * CONFIG.starPoint * (ch.starX || 1) + bonus;
+    scoreMissions();
     if (!boss && st === 'play' && ds >= stageStart + CONFIG.stageLen && !obs.some(o => o.x > P.x)) startBoss();
   } else if (st === 'over') {
     P.vy += ch.g * dt; P.y = Math.min(GY - P.r, P.y + P.vy * dt);
@@ -858,6 +912,22 @@ function body(ch, r, rx, ry, dead, blink) {
     cx.globalAlpha = .35; cx.fillStyle = '#fff'; cx.fillRect(-tw + 3, top + 3, 5, ry * .4); cx.globalAlpha = 1;
     cx.restore(); path(); cx.stroke();
     face(s * .95, 5 * s, dead, blink);
+  } else if (ch.id === 'kuri') {
+    const path = () => { cx.beginPath(); cx.moveTo(0, -ry * 1.18); cx.bezierCurveTo(rx * .55, -ry, rx * 1.08, -ry * .35, rx * 1.02, ry * .3); cx.quadraticCurveTo(rx * .95, ry, 0, ry); cx.quadraticCurveTo(-rx * .95, ry, -rx * 1.02, ry * .3); cx.bezierCurveTo(-rx * 1.08, -ry * .35, -rx * .55, -ry, 0, -ry * 1.18); cx.closePath(); };
+    path(); cx.fillStyle = grad(rx, ry, '#e2a86c', '#8a4b22'); cx.fill();
+    cx.save(); path(); cx.clip();
+    ell(0, ry * 1.08, rx * 1.3, ry * .55, '#f2d7a6');
+    for (let i = -2; i <= 2; i++) circle(i * rx * .3, ry * .8 + (i % 2) * 2 * s, 1.4 * s, '#c9a26f');
+    cx.globalAlpha = .3; ell(-rx * .42, -ry * .42, rx * .16, ry * .3, '#fff', .5); cx.globalAlpha = 1;
+    cx.restore(); path(); cx.stroke();
+    face(s * .95, 2 * s, dead, blink);
+  } else if (ch.id === 'kira') {
+    const R = rx * 1.15, ri = rx * .66, k = ry / rx;
+    cx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? ri : R; cx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * k + 3 * s); }
+    cx.closePath(); cx.lineJoin = 'round'; cx.lineWidth = 5; cx.stroke();
+    cx.fillStyle = grad(rx, ry, '#fff6b0', '#ffbf1a'); cx.fill(); cx.lineWidth = 2.5;
+    face(s * .85, 4 * s, dead, blink);
   } else {
     const n = 9, br = rx * .42, d = rx * .66, k = ry / rx;
     const bumps = () => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .2; cx.moveTo(Math.cos(a) * d + br, Math.sin(a) * d * k); cx.arc(Math.cos(a) * d, Math.sin(a) * d * k, br, 0, Math.PI * 2); } };
@@ -1096,22 +1166,122 @@ function draw() {
       cx.font = `800 44px ${f}`; cx.fillText('ざんねん！', W / 2, H * .28);
       cx.font = `800 26px ${f}`; cx.fillText(`スコア ${score}　ほし ${stars}`, W / 2, H * .28 + 44);
       if (score >= best && score > 0) { cx.fillStyle = S.dark ? '#ffd23f' : '#ff5a36'; cx.fillText('ベスト更新！', W / 2, H * .28 + 80); cx.fillStyle = C.text; }
-      if (rankMsg) { cx.font = `800 18px ${f}`; cx.fillText(rankMsg, W / 2, H * .28 + 108); }
-      if (t - overAt > .5) { cx.font = `500 18px ${f}`; cx.fillText('タップでもう一回', W / 2, H * .28 + (rankMsg ? 140 : 114)); }
+      const msg = rankMsg || recMsg;
+      if (msg) { cx.font = `800 18px ${f}`; cx.fillText(msg, W / 2, H * .28 + 108); }
+      if (t - overAt > .5) { cx.font = `500 18px ${f}`; cx.fillText('タップでもう一回', W / 2, H * .28 + (msg ? 140 : 114)); }
     }
   }
 }
+
+// ---- お知らせ（画面の下に出る小さな文） ----
+const toastEl = document.getElementById('toast'), toastQ = [];
+let toastBusy = false;
+function toast(msg) { toastQ.push(msg); if (!toastBusy) nextToast(); }
+function nextToast() {
+  const m = toastQ.shift();
+  if (!m) { toastBusy = false; return; }
+  toastBusy = true; toastEl.textContent = m; toastEl.classList.add('on');
+  setTimeout(() => { toastEl.classList.remove('on'); setTimeout(nextToast, 250); }, 2400);
+}
+const chime = () => [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => beep(f, .12, 'triangle', f, .06), i * 90));
+
+// ---- ミッション ----
+const MISSIONS = [
+  { id: 's100',     name: 'はじめの一歩',   desc: '100 点をとる' },
+  { id: 's500',     name: 'なれてきた',     desc: '500 点をとる' },
+  { id: 's1000',    name: 'もちマスター',   desc: '1000 点をとる' },
+  { id: 's2000',    name: 'でんせつのもち', desc: '2000 点をとる' },
+  { id: 'star30',   name: 'ほしあつめ',     desc: '1 回で星を 30 個とる' },
+  { id: 'star1000', name: 'ほしの王さま',   desc: '星を合計 1000 個とる' },
+  { id: 'boss1',    name: 'はじめての勝利', desc: 'ボスをたおす' },
+  { id: 'boss3',    name: 'ボスハンター',   desc: '1 回でボスを 3 体たおす' },
+  { id: 'clear',    name: 'ぜんぶクリア',   desc: 'かざんのボスまでたおす' },
+  { id: 'smash5',   name: 'こわしや',       desc: 'にじだまで 1 回に 5 個こわす' },
+  { id: 'heart',    name: 'たすかった！',   desc: 'ハートに守ってもらう' },
+  { id: 'items',    name: 'アイテムはかせ', desc: 'アイテムを全種類とる' },
+  { id: 'allch',    name: 'みんななかよし', desc: 'ひみつキャラもふくめて全員であそぶ' }
+];
+const SCORE_MISSIONS = [[100, 's100'], [500, 's500'], [1000, 's1000'], [2000, 's2000']];
+const loadSet = k => { try { return new Set(JSON.parse(load(k) || '[]')); } catch (e) { return new Set(); } };
+const done = loadSet('mochiBadges'), played = loadSet('mochiPlayed'), itemSeen = loadSet('mochiItemSeen');
+const unlocked = loadSet('mochiUnlocked');
+let totalStars = +load('mochiStarsAll') || 0;
+const misEl = document.getElementById('mis'), misN = document.getElementById('mis-n');
+function renderMissions() {
+  misEl.innerHTML = MISSIONS.map(m => { const ok = done.has(m.id); return `<li class="${ok ? 'ok' : ''}"><span class="m" aria-hidden="true">${ok ? '★' : '？'}</span><span><b>${m.name}</b><small>${m.desc}${ok ? '（たっせい）' : ''}</small></span></li>`; }).join('');
+  misN.textContent = `${MISSIONS.filter(m => done.has(m.id)).length} / ${MISSIONS.length}`;
+}
+function award(id) {
+  if (done.has(id)) return;
+  const m = MISSIONS.find(x => x.id === id);
+  if (!m) return;
+  done.add(id); save('mochiBadges', JSON.stringify([...done]));
+  toast(`ミッションたっせい！「${m.name}」`); chime(); renderMissions();
+  if (done.size === MISSIONS.length) toast('ミッションをぜんぶたっせい！すごい！');
+  checkUnlocks();
+}
+function scoreMissions() { for (const [n, id] of SCORE_MISSIONS) if (score >= n && !done.has(id)) award(id); }
+const isOpen = c => !c.lock || unlocked.has(c.id) || c.lock.ok();
+function checkUnlocks(quiet) {
+  let changed = false;
+  for (const c of CHARS) if (c.lock && !unlocked.has(c.id) && c.lock.ok()) {
+    unlocked.add(c.id); changed = true;
+    if (!quiet) { toast(`ひみつキャラ「${c.name}」が使えるようになった！`); chime(); }
+  }
+  if (changed) { save('mochiUnlocked', JSON.stringify([...unlocked])); renderChars(); }
+}
+
+// ---- じぶんの記録 TOP5（この端末だけ） ----
+const recsEl = document.getElementById('recs');
+let recs = [], recNew = -1;
+try { recs = JSON.parse(load('mochiRecs') || '[]').filter(r => r && Number(r.s) > 0).slice(0, 5); } catch (e) {}
+function addRec() {
+  recNew = -1; recMsg = '';
+  if (score <= 0) return;
+  const r = { s: score, st: stars, c: CHARS[ci].id, g: stg + 1, d: Date.now() };
+  recs.push(r); recs.sort((a, b) => b.s - a.s); recs = recs.slice(0, 5);
+  recNew = recs.indexOf(r);
+  if (recNew >= 0) { recMsg = `じぶんの記録 ${recNew + 1} 位！`; save('mochiRecs', JSON.stringify(recs)); }
+  renderRecs();
+}
+function renderRecs() {
+  if (!recs.length) { recsEl.innerHTML = '<li class="none">まだ記録がありません。1 回あそぶとここにのります。</li>'; return; }
+  recsEl.innerHTML = recs.map((r, i) => {
+    const d = new Date(Number(r.d) || 0), c = CHARS.find(x => x.id === r.c);
+    return `<li class="${i === recNew ? 'new' : ''}"><span class="n">${i + 1}</span><span><b>${c ? c.name : 'もち'}</b><small>ステージ ${Number(r.g) || 1} まで・ほし ${Number(r.st) || 0}・${d.getMonth() + 1}/${d.getDate()}</small></span><span class="pt">${Number(r.s) || 0}</span></li>`;
+  }).join('');
+}
+
+// ---- シェア ----
+const SHARE_URL = '';
+async function share() {
+  if (st === 'play') paused = true;
+  const sc = st === 'over' && score > 0 ? score : best;
+  const text = sc > 0 ? `もちジャンプで ${sc} 点とったよ！これをこえられる？` : 'もちジャンプであそんでるよ！';
+  const data = SHARE_URL ? { title: 'もちジャンプ', text, url: SHARE_URL } : { title: 'もちジャンプ', text };
+  try { if (navigator.share) { await navigator.share(data); return; } }
+  catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(SHARE_URL ? `${text}\n${SHARE_URL}` : text); toast('シェア用の文をコピーしました。好きなところにはりつけてね'); }
+  catch (e) { toast('この画面ではシェアできませんでした'); }
+}
+for (const id of ['share', 'share2']) document.getElementById(id).addEventListener('click', share);
 
 // ---- えらぶ画面 ----
 const charsEl = document.getElementById('chars'), stagesEl = document.getElementById('stages');
 function toTitle() { if (st !== 'play') { st = 'title'; banner = null; reset(); } }
 function renderChars() {
-  charsEl.innerHTML = CHARS.map((c, i) => `<button type="button" class="ch" id="ch-${c.id}" aria-pressed="${i === ci}"><canvas width="104" height="104"></canvas><span>${c.name}<small>${c.desc}</small></span></button>`).join('');
+  if (!isOpen(CHARS[ci])) ci = 0;
+  charsEl.innerHTML = CHARS.map((c, i) => {
+    const open = isOpen(c);
+    return `<button type="button" class="ch" id="ch-${c.id}" aria-pressed="${i === ci}" ${open ? '' : 'disabled'}><canvas width="104" height="104"></canvas>`
+      + (open ? `<span>${c.name}<small>${c.desc}</small></span>` : `<span>？？？<small>ひみつキャラ。${c.lock.t}と使える</small></span>`) + '</button>';
+  }).join('');
   charsEl.querySelectorAll('button').forEach((b, i) => {
     const pc = b.querySelector('canvas'), old = cx;
     cx = pc.getContext('2d'); cx.setTransform(2, 0, 0, 2, 0, 0); cx.translate(26, 28);
+    if (!isOpen(CHARS[i])) cx.globalAlpha = .25;
     const r = CHARS[i].r * .85; body(CHARS[i], r, r, r, false, false);
-    cx = old;
+    cx.globalAlpha = 1; cx = old;
     b.addEventListener('click', () => { ci = i; save('mochiChar', CHARS[i].id); charsEl.querySelectorAll('button').forEach((x, j) => x.setAttribute('aria-pressed', j === ci)); toTitle(); });
   });
 }
@@ -1244,17 +1414,22 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && st 
 if (matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600) enterPlay(false);
 // ---- アップデート情報 ----
 // 更新したら VERSION を上げて、NEWS の先頭に書き足す。前と違う版を開いた人に一度だけ表示される。
-const VERSION = '1.1';
+const VERSION = '1.2';
 const NEWS = [
-  { v: '1.1', d: '2026年12月16日', items: ['スマホの全画面モードで、2 回続けてタップしても画面が下にずれないようにしました。', 'アップデート情報が出るようにしました。「アップデート情報」ボタンでいつでも見られます（スマホは「メニュー」を押したあと）。'] },
-  { v: '1.0', items: ['もちジャンプを公開しました。'] },
+  { v: '1.2', d: '2026年12月16日', short: 'ひみつキャラ、ミッションなど', items: [
+    'ひみつキャラ「くり」と「きらり」が登場。条件をクリアすると使えます。',
+    'ミッションを 13 個追加。たっせいすると画面に出ます。',
+    'じぶんの記録 TOP5 を追加。',
+    '記録をシェアするボタンを追加。'] },
+  { v: '1.1', d: '2026年12月16日', short: '画面ずれの修正、アップデート情報', items: ['スマホの全画面モードで、2 回続けてタップしても画面が下にずれないようにしました。', 'アップデート情報が出るようにしました。「アップデート情報」ボタンでいつでも見られます（スマホは「メニュー」を押したあと）。'] },
+  { v: '1.0', short: '公開', items: ['もちジャンプを公開しました。'] },
 ];
 const news = document.getElementById('news');
 function openNews() {
   const [cur, ...old] = NEWS;
   document.getElementById('news-v').innerHTML = `ver <b>${cur.v}</b>${cur.d ? `　${cur.d}` : ''}`;
   document.getElementById('news-list').innerHTML = cur.items.map(x => `<li>${x}</li>`).join('');
-  document.getElementById('news-old').textContent = old.map(o => `ver ${o.v}：${o.items.join(' ')}`).join(' ／ ');
+  document.getElementById('news-old').textContent = old.map(o => `ver ${o.v}：${o.short}`).join(' ／ ');
   if (st === 'play') paused = true;
   if (!news.open) { try { news.showModal(); } catch (e) { news.setAttribute('open', ''); } }
 }
@@ -1289,7 +1464,7 @@ function start(d) {
     if (d.ci >= 0 && d.ci < CHARS.length) ci = d.ci;
     if (d.s0 >= 0 && d.s0 <= reached) s0 = d.s0;
   }
-  renderChars(); renderStages(); renderItems(); fit(); reset(); requestAnimationFrame(loop);
+  checkUnlocks(true); renderChars(); renderStages(); renderItems(); renderMissions(); renderRecs(); fit(); reset(); requestAnimationFrame(loop);
   if (load('mochiSeen') !== VERSION) openNews();
   initRank();
 }
