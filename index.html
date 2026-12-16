@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>もちジャンプ</title>
-<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげの4キャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざんの5ステージを走りながら障害物をよけて星を集める。進むとステージが切り替わり、たどり着いたステージから始められ、各ステージの最後にはボスが登場し、光るほしで反撃してたおす。みんなのランキングで自己ベストを競える。にじだま（むてき）、じしゃく、はね、ハートのアイテムもある。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
+<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげの4キャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざんの5ステージを走りながら障害物をよけて星を集める。進むとステージが切り替わり、たどり着いたステージから始められ、各ステージの最後にはボスが登場し、光るほしで反撃してたおす。みんなのランキングで自己ベストを競える。スマホでは画面いっぱいの全画面モードで、どこをタップしてもジャンプできる。にじだま（むてき）、じしゃく、はね、ハートのアイテムもある。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
@@ -57,6 +57,31 @@ h2{font-size:20px;margin:0 0 10px}
 .rk li.me{background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:12px}
 .rk-st,.rk-note{color:var(--sub);margin:8px 0 0;font-size:14px}
 .rk-st:empty,#rk-me:empty{display:none}
+#menu,#pad{display:none}
+body.play{overflow:hidden;overscroll-behavior:none}
+body.play #play{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 64px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px));touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body.play header{position:fixed;z-index:11;top:0;left:0;right:0;margin:0;flex-wrap:nowrap;padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}
+body.play h1,body.play #play .bar{display:none}
+body.play #menu{display:inline-block;min-height:40px;padding:0 14px;font-size:15px;flex:none}
+body.play .hud{flex-wrap:nowrap;gap:6px}
+body.play .pill{padding:3px 10px;font-size:14px;white-space:nowrap}
+body.play .stage{flex:none;border-width:3px;box-shadow:0 5px 0 var(--edge)}
+body.play #cv{aspect-ratio:7/5}
+body.play #pad{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:16px;border:3px dashed color-mix(in srgb,var(--edge) 35%,transparent);border-radius:22px;background:var(--card);color:var(--sub);transition:transform .08s,background .08s}
+body.play #pad b{font-size:clamp(24px,7vw,34px);color:var(--ink)}
+body.play #pad.hit{transform:scale(.98);background:color-mix(in srgb,var(--acc) 18%,var(--card))}
+body.play #snd2{margin-top:10px;min-height:44px;font-size:15px}
+@media(max-width:430px){body.play #sgp{display:none}}
+@media(orientation:landscape) and (max-height:540px){
+  body.play #play{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);gap:0}
+  body.play .stage{flex:1;border:0;border-radius:0;box-shadow:none}
+  body.play #cv{width:100%;height:100%;aspect-ratio:auto}
+  body.play #pad{display:none}
+  body.play header{padding-top:calc(env(safe-area-inset-top,0px) + 8px);pointer-events:none}
+  body.play header>*{pointer-events:auto}
+  body.play #menu,body.play .pill{opacity:.85}
+}
+@media(prefers-reduced-motion:reduce){body.play #pad{transition:none}}
 .note-i{margin:-4px 0 12px;color:var(--sub)}
 .items div{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:16px;padding:10px 14px}
 .items canvas{width:44px;height:44px;flex:none}
@@ -73,21 +98,31 @@ h2{font-size:20px;margin:0 0 10px}
 <main>
   <header>
     <h1>もちジャンプ</h1>
+    <button id="menu" type="button">メニュー</button>
     <div class="hud">
-      <span class="pill">ステージ <b id="sg">1</b></span>
+      <span class="pill" id="sgp">ステージ <b id="sg">1</b></span>
       <span class="pill">スコア <b id="sc">0</b></span>
       <span class="pill">ベスト <b id="bs">0</b></span>
     </div>
   </header>
 
-  <div class="stage" id="stage" aria-label="ゲーム画面。タップでジャンプ">
-    <canvas id="cv"></canvas>
-  </div>
+  <section id="play">
+    <div class="stage" id="stage" aria-label="ゲーム画面。タップでジャンプ">
+      <canvas id="cv"></canvas>
+    </div>
 
-  <div class="bar">
-    <button id="jump" type="button">ジャンプ</button>
-    <button id="snd" type="button" aria-pressed="false">音 オン</button>
-  </div>
+    <div class="bar">
+      <button id="jump" type="button">ジャンプ</button>
+      <button id="full" type="button">全画面であそぶ</button>
+      <button id="snd" type="button" aria-pressed="false">音 オン</button>
+    </div>
+
+    <div id="pad" aria-hidden="true">
+      <b>タップでジャンプ</b>
+      <span>画面のどこをタップしてもOK。空中でもう一回で 2 段ジャンプ。</span>
+      <button id="snd2" type="button">音 オン</button>
+    </div>
+  </section>
 
   <section class="rank" aria-labelledby="rk-h">
     <div class="rk-top"><h2 id="rk-h">みんなのランキング</h2><span id="rk-me" class="pill"></span></div>
@@ -195,7 +230,8 @@ let st = 'title', t = 0, overAt = 0, scroll = 0, spd = 0, dist = 0, stars = 0, s
 let obs = [], coins = [], parts = [], shown = -1, sound = true;
 let ci = 0, s0 = 0, stg = 0, reached = 0, banner = null;
 let items = [], pops = [], itemCd = 0, bonus = 0, shield = false, hurt = 0;
-let boss = null, proj = [], pstars = [], shots = [], stageStart = 0, bossLoop = 0;
+let boss = null, proj = [], pstars = [], shots = [], stageStart = 0, bossLoop = 0, paused = false;
+const buzz = ms => { try { navigator.vibrate?.(ms); } catch (e) {} };
 const eff = { inv: 0, mag: 0, wing: 0 };
 const P = { x: 120, y: GY - 22, vy: 0, r: 22, jumps: 0, sq: 0, dead: false };
 const clouds = Array.from({ length: 5 }, (_, i) => ({ x: i * 180 + rnd(0, 80), y: rnd(40, 150), s: rnd(.7, 1.3) }));
@@ -239,6 +275,7 @@ function jump() {
 
 function begin() { reset(); st = 'play'; pick.disabled = true; jump(); }
 function press() {
+  if (paused) { paused = false; return; }
   if (st === 'title') begin();
   else if (st === 'over') { if (t - overAt > .5) begin(); }
   else jump();
@@ -279,7 +316,7 @@ const flyY = o => o.y + o.h / 2 + Math.sin(t * 5 + o.ph) * 10;
 function die() {
   st = 'over'; overAt = t; P.dead = true; shake = .35; pick.disabled = false;
   puff(P.x, P.y, 18, '#ffd0dc');
-  beep(300, .4, 'sawtooth', 60, .1);
+  beep(300, .4, 'sawtooth', 60, .1); buzz(120);
   if (score > best) { best = score; save('mochiBest', best); }
   rankMsg = ''; submit(score, stars, stg, CHARS[ci].id);
 }
@@ -365,7 +402,7 @@ function updBoss(dt) {
 function hitBoss() {
   const b = boss;
   if (!b || b.dying) return;
-  b.hp--; b.hit = .45; shake = .25;
+  b.hp--; b.hit = .45; shake = .25; buzz(30);
   for (let k = 0; k < 16; k++) parts.push({ x: b.x - 30, y: b.y, vx: rnd(-260, 120), vy: rnd(-300, 60), l: .5, m: .5, c: k % 2 ? '#ffe14d' : '#ffffff', r: rnd(3, 6) });
   beep(140, .25, 'sawtooth', 70, .1);
   if (b.hp <= 0) {
@@ -927,6 +964,11 @@ function draw() {
     if (banner.sub) { cx.fillStyle = '#ffd23f'; cx.font = `800 15px ${f}`; cx.fillText(banner.sub, W / 2, 78); }
     cx.globalAlpha = 1;
   }
+  if (paused) {
+    cx.fillStyle = 'rgba(20,10,30,.55)'; cx.fillRect(0, 0, W, H);
+    cx.fillStyle = '#fff'; cx.font = `800 40px ${f}`; cx.fillText('ひとやすみ', W / 2, H * .42);
+    cx.font = `500 18px ${f}`; cx.fillText('タップでつづきから', W / 2, H * .42 + 36);
+  }
   if (st !== 'play') {
     cx.fillStyle = S.dark ? 'rgba(10,6,30,.45)' : 'rgba(255,255,255,.4)';
     cx.fillRect(0, 0, W, H);
@@ -1056,20 +1098,44 @@ async function submit(sc, stz, sg, ch) {
 }
 
 // ---- 入力 ----
-stage.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
+const playEl = document.getElementById('play'), pad = document.getElementById('pad'), snd2 = document.getElementById('snd2');
+const isPlay = () => document.body.classList.contains('play');
+playEl.addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  if (!isPlay() && !e.target.closest('.stage')) return;
+  e.preventDefault(); press();
+  if (isPlay()) { pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 110); }
+});
 document.getElementById('jump').addEventListener('click', press);
+
+// スマホの全画面モード
+function enterPlay(full) {
+  document.body.classList.add('play'); scrollTo(0, 0);
+  if (full) { try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
+}
+function exitPlay() {
+  if (st === 'play') paused = true;
+  document.body.classList.remove('play');
+  try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  scrollTo(0, 0);
+}
+document.getElementById('full').addEventListener('click', () => enterPlay(true));
+document.getElementById('menu').addEventListener('click', exitPlay);
+document.addEventListener('visibilitychange', () => { if (document.hidden && st === 'play') paused = true; });
+if (matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600) enterPlay(false);
 addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     if (e.target.tagName === 'BUTTON' && e.code === 'Space') return;
     e.preventDefault(); if (!e.repeat) press();
   }
 });
-sndBtn.addEventListener('click', () => { sound = !sound; sndBtn.textContent = sound ? '音 オン' : '音 オフ'; sndBtn.setAttribute('aria-pressed', !sound); });
+const toggleSnd = () => { sound = !sound; for (const b of [sndBtn, snd2]) { b.textContent = sound ? '音 オン' : '音 オフ'; b.setAttribute('aria-pressed', !sound); } };
+sndBtn.addEventListener('click', toggleSnd); snd2.addEventListener('click', toggleSnd);
 
 let last = 0;
 function loop(now) {
   const dt = Math.min(.033, (now - last) / 1000 || 0); last = now;
-  update(dt); draw(); requestAnimationFrame(loop);
+  if (!paused) update(dt); draw(); requestAnimationFrame(loop);
 }
 function start(d) {
   if (d) {
