@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>もちジャンプ</title>
-<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげの4キャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざんの5ステージを走りながら障害物をよけて星を集める。進むとステージが切り替わり、たどり着いたステージから始められ、各ステージの最後にはボスが登場し、光るほしで反撃してたおす。みんなのランキングで自己ベストを競える。ステージごとのBGMとボス戦の曲が流れる。スマホでは画面いっぱいの全画面モードで、どこをタップしてもジャンプできる。にじだま（むてき）、じしゃく、はね、ハートのアイテムもある。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
+<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげなどのキャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざん、そらのおしろの6ステージを走りながら障害物をよけて星を集める。各ステージの最後にはボスが登場し、光るほしで反撃してたおす。むずかしさ（かんたん・ふつう・むずかしい）とモード（ノーマル、60秒のタイムアタック、ボスラッシュ）をえらべる。はじめての人むけのジャンプの練習、ベスト記録のゴースト、いっしょに走るおとも、星で買えるきせかえ、クリスマスとお正月の期間限定イベント、出会った敵がのる図鑑、記録の画像つきシェア、みんなのランキングもある。ステージごとのBGMとボス戦の曲が流れる。スマホでは全画面モードで、どこをタップしてもジャンプできる。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
@@ -139,6 +139,13 @@ body.play #pad .row button{min-height:44px;padding:0 12px;font-size:14px}
 .daily-t b{color:var(--acc)}
 body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:12px;padding:4px 12px}
 @media(max-height:500px){#news{width:min(600px,calc(100vw - 32px));padding:12px 20px}#news h2{font-size:20px;margin:4px 0 0}.news-v{margin-bottom:4px}#news ul{margin-bottom:8px}#news li{margin:2px 0}#news .old{margin:-2px 0 10px}#news-ok{min-height:42px}}
+.tut-row{margin:-10px 0 26px}
+.zk{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-bottom:26px}
+.zk div{background:var(--card);border-radius:16px;padding:8px 6px 10px;text-align:center}
+.zk canvas{width:100px;height:80px;display:block;margin:0 auto 2px}
+.zk b{display:block;font-size:14px;line-height:1.35}
+.zk small{display:block;color:var(--sub);font-size:12px;line-height:1.35}
+.zk .no b{color:var(--sub)}
 </style>
 </head>
 <body>
@@ -166,6 +173,7 @@ body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(i
       <button id="bgm" type="button" aria-pressed="true">BGM オン</button>
       <button id="snd" type="button" aria-pressed="true">効果音 オン</button>
       <button id="share" type="button">記録をシェア</button>
+      <button id="saveimg" type="button">記録を画像で保存</button>
       <button id="ver" type="button">アップデート情報</button>
     </div>
 
@@ -203,11 +211,20 @@ body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(i
     <div class="grid" id="chars"></div>
     <h2>スタートするステージ</h2>
     <div class="grid" id="stages"></div>
+    <h2>むずかしさ</h2>
+    <div class="grid" id="diffs"></div>
+    <h2>モード</h2>
+    <div class="grid" id="modes"></div>
+    <p class="tut-row"><button type="button" id="tutBtn">ジャンプの練習をする</button></p>
   </fieldset>
 
   <div class="sec-top"><h2 id="hat-h">きせかえ</h2><span class="pill">★ <b id="wallet2">0</b></span></div>
   <p class="note-i">集めた星でぼうしやアクセサリーが買える。どのキャラにもつけられる。</p>
   <div class="grid" id="hats" role="group" aria-labelledby="hat-h"></div>
+
+  <div class="sec-top"><h2 id="pet-h">おとも</h2><span class="pill">★ <b id="wallet3">0</b></span></div>
+  <p class="note-i">いっしょに走ってくれる仲間。それぞれ少しだけ助けてくれる。</p>
+  <div class="grid" id="pets" role="group" aria-labelledby="pet-h"></div>
 
   <h2>アイテム</h2>
   <p class="note-i">シャボン玉に入って時々ながれてくる。さわると取れる。</p>
@@ -216,9 +233,14 @@ body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(i
   <div class="sec-top"><h2 id="mis-h">ミッション</h2><span class="pill" id="mis-n"></span></div>
   <ul class="grid mis-list" id="mis" aria-labelledby="mis-h"></ul>
 
+  <div class="sec-top"><h2 id="zk-h">図鑑</h2><span class="pill" id="zk-n"></span></div>
+  <p class="note-i">一度でも出会った障害物、敵、ボス、アイテムがのる。まだ出会っていないものはかげだけ。</p>
+  <div class="zk" id="zukan" role="group" aria-labelledby="zk-h"></div>
+
   <section class="how">
     <div><h3>タップでジャンプ</h3><p>画面かボタンをタップ。パソコンならスペースキーか ↑ キー。空中でもう一回押すと 2 段ジャンプ。</p></div>
     <div><h3>ステージの最後にボス</h3><p>300 点ぶん進むとボスが登場。投げてくるものをよけて、光るほしを取ると反撃！たおすと次のステージへ進み、次からはそこから始められる。</p></div>
+    <div><h3>むずかしさとモード</h3><p>かんたんはゆっくりでハートつき。タイムアタックは 60 秒で点を競う。ボスラッシュはボスが次々に出てくる。</p></div>
     <div><h3>空の敵はくぐる</h3><p>ハチやコウモリは空を飛んでいるので、ジャンプせずに下を通りぬけよう。星は 1 個 10 点。</p></div>
   </section>
 </main>
@@ -267,7 +289,9 @@ const STAGES = [
   { name: 'よぞら', ground: ['crystal', 'rock', 'post'], fly: 'ufo', orb: 'moon', oy: 92, deco: 'round', wx: 'stars', dark: true,
     c: { s0:'#17143c', s1:'#5b3f8a', orb:'#fff4d2', far:'#3a336e', mid:'#2e5759', near:'#24463e', tree:'#1d3a33', trunk:'#4a3328', dirt:'#5a3d31', dirt2:'#4a3128', grass:'#2f6b40', grass2:'#245534', cloud:'#8c7bbd', text:'#f5edff' } },
   { name: 'かざん', ground: ['lava', 'rock', 'post'], fly: 'fire', orb: null, oy: 0, deco: 'volcano', wx: 'ember', dark: true,
-    c: { s0:'#2e0f1c', s1:'#c2412a', orb:'#ffb02e', far:'#5a2230', mid:'#4a1c22', near:'#36161a', tree:'#36161a', trunk:'#36161a', dirt:'#3b2420', dirt2:'#2e1a17', grass:'#5a2a20', grass2:'#ff6a2a', cloud:'#6b4a4a', text:'#fff0e0' } }
+    c: { s0:'#2e0f1c', s1:'#c2412a', orb:'#ffb02e', far:'#5a2230', mid:'#4a1c22', near:'#36161a', tree:'#36161a', trunk:'#36161a', dirt:'#3b2420', dirt2:'#2e1a17', grass:'#5a2a20', grass2:'#ff6a2a', cloud:'#6b4a4a', text:'#fff0e0' } },
+  { name: 'そらのおしろ', ground: ['tower', 'block', 'post'], fly: 'cloud', orb: 'sun', oy: 70, deco: 'castle', wx: 'sparkle', dark: false,
+    c: { s0:'#7fb2ff', s1:'#ffe6f4', orb:'#fff6c8', far:'#d9d0f7', mid:'#ffffff', near:'#efe9ff', tree:'#c4b8ee', trunk:'#c4b8ee', dirt:'#e6e0fa', dirt2:'#d3caf2', grass:'#ffffff', grass2:'#ddd5f6', cloud:'#ffffff', text:'#2a1d4a' } }
 ];
 // アイテム: time=効き目の秒数（0 は使うまで続く） w=出やすさ
 const ITEMS = [
@@ -284,20 +308,52 @@ const HATS = [
   { id: 'flower', name: 'おはな',         price: 50 },
   { id: 'cat',    name: 'ねこみみ',       price: 100 },
   { id: 'party',  name: 'パーティぼうし', price: 150 },
-  { id: 'crown',  name: 'おうかん',       price: 300 }
+  { id: 'crown',  name: 'おうかん',       price: 300 },
+  // 期間限定: ev のイベント中だけ買える。買ったらずっと使える
+  { id: 'santa',  name: 'サンタぼうし',   price: 30, ev: 'xmas' },
+  { id: 'kagami', name: 'かがみもち',     price: 30, ev: 'newyear' }
 ];
-const DAILY_REWARD = 30;   // 今日のお題をクリアしたときにもらえる星  // アイテムが出る間かく（走るきょり）
+const DAILY_REWARD = 30;   // 今日のお題をクリアしたときにもらえる星（イベント中は 2 倍）
 // ボス: ステージの順。g=地面をころがる玉の色 a=空を飛ぶ玉の色 hy=浮かぶ高さ
 const BOSSES = [
   { id: 'acorn',  name: 'ドングリ大王',     g: ['#8a5a23', '#e0b860'], a: ['#7a4a22', '#ffcf7a'], hy: 0 },
   { id: 'shroom', name: 'おばけキノコ',     g: ['#e0453a', '#ffffff'], a: ['#a66bff', '#e2ccff'], hy: 0 },
   { id: 'snow',   name: 'ゆきだるまキング', g: ['#f4f8ff', '#9cc6ee'], a: ['#8fd0ff', '#e6f6ff'], hy: 0 },
   { id: 'ufo',    name: 'ギャラクシーUFO',  g: ['#9a5cff', '#e2ccff'], a: ['#4ae0ff', '#c9f6ff'], hy: -70 },
-  { id: 'magma',  name: 'マグマゴーレム',   g: ['#3b2420', '#ff6a2a'], a: ['#ff6a2a', '#ffd23f'], hy: 0 }
+  { id: 'magma',  name: 'マグマゴーレム',   g: ['#3b2420', '#ff6a2a'], a: ['#ff6a2a', '#ffd23f'], hy: 0 },
+  { id: 'dragon', name: 'てんくうドラゴン', g: ['#7fd8ff', '#ffffff'], a: ['#ffffff', '#bfeaff'], hy: -40 }
 ];
 const BOSS_HP = 3;          // ボスの体力（後ろのステージほど少しずつふえる）
 const BOSS_POINT = 100;     // たおしたときの点（ステージ番号をかける）
-const SIZE = { burr:[44,40], rock:[62,32], post:[30,68], shroom:[46,46], log:[72,30], snowman:[40,60], ice:[54,38], crystal:[40,54], lava:[100,12] };
+const SIZE = { burr:[44,40], rock:[62,32], post:[30,68], shroom:[46,46], log:[72,30], snowman:[40,60], ice:[54,38], crystal:[40,54], lava:[100,12], tower:[40,64], block:[52,38] };
+// むずかしさ: spd=最初の速さ up=速くなる早さ max=最高速 gap=障害物の間かく pv=ボスの玉の速さ x=点の倍率
+const DIFFS = [
+  { id: 'easy',   name: 'かんたん',   desc: 'ゆっくり。ハートを持ってスタート', spd: .8,   up: .6,   max: .82,  gap: 1.3, pv: .8,   x: 1 },
+  { id: 'normal', name: 'ふつう',     desc: 'いつものもちジャンプ',             spd: 1,    up: 1,    max: 1,    gap: 1,   pv: 1,    x: 1 },
+  { id: 'hard',   name: 'むずかしい', desc: 'とても速い。点が 1.2 倍',           spd: 1.18, up: 1.35, max: 1.12, gap: .88, pv: 1.15, x: 1.2 }
+];
+const MODES = [
+  { id: 'normal', name: 'ノーマル',       desc: 'ステージを進んでボスをたおす' },
+  { id: 'time',   name: 'タイムアタック', desc: '60 秒でどこまで点をとれるか' },
+  { id: 'rush',   name: 'ボスラッシュ',   desc: 'ボスが次々に出てくる' }
+];
+const TIME_LIMIT = 60;      // タイムアタックの秒数
+const RUSH_LEN = 40;        // ボスラッシュでボスが出るまでのきょり
+// おとも: price=必要な星の数
+const PETS = [
+  { id: 'none',  name: 'なし',           desc: 'おともなし',                     price: 0 },
+  { id: 'piyo',  name: 'ひよこ',         desc: '近くの星を少し引きよせる',       price: 60 },
+  { id: 'neko',  name: 'こねこ',         desc: '1 回だけ障害物から守ってくれる', price: 120 },
+  { id: 'fairy', name: 'ほしのようせい', desc: 'アイテムが出やすくなる',         price: 200 }
+];
+// 期間限定イベント: 12/1〜12/25 クリスマス、12/26〜1/7 お正月。URL に ?event=xmas か ?event=newyear をつけると試せる
+const EV = (() => {
+  try { const q = new URLSearchParams(location.search).get('event'); if (q === 'xmas' || q === 'newyear') return q; if (q === 'none') return null; } catch (e) {}
+  const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
+  if (m === 12 && day <= 25) return 'xmas';
+  if ((m === 12 && day >= 26) || (m === 1 && day <= 7)) return 'newyear';
+  return null;
+})();
 // ==========================================
 
 const main = document.getElementById('cv');
@@ -331,6 +387,8 @@ let boss = null, proj = [], pstars = [], shots = [], stageStart = 0, bossLoop = 
 const buzz = ms => { try { navigator.vibrate?.(ms); } catch (e) {} };
 const eff = { inv: 0, mag: 0, wing: 0 };
 const P = { x: 120, y: GY - 22, vy: 0, r: 22, jumps: 0, sq: 0, dead: false };
+const pet = { x: 74, y: GY - 12 };
+let di = 1, mi = 0, tut = null, wantTut = false, timeLeft = 0, rt = 0, gh = null, ghRec = [], ghPassed = false, petGuard = false, endBy = '';
 const clouds = Array.from({ length: 5 }, (_, i) => ({ x: i * 180 + rnd(0, 80), y: rnd(40, 150), s: rnd(.7, 1.3) }));
 
 function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -339,6 +397,15 @@ best = +load('mochiBest') || 0;
 reached = Math.min(STAGES.length - 1, +load('mochiStage') || 0);
 ci = Math.max(0, CHARS.findIndex(c => c.id === load('mochiChar')));
 s0 = Math.min(reached, +load('mochiStart') || 0);
+di = Math.max(0, DIFFS.findIndex(d => d.id === (load('mochiDiff') || 'normal')));
+mi = Math.max(0, MODES.findIndex(m => m.id === load('mochiMode')));
+let tutDone = load('mochiTut') !== null || best > 0;
+let ghosts = {};
+try { ghosts = JSON.parse(load('mochiGhost') || '{}') || {}; } catch (e) {}
+const DF = () => DIFFS[di], MODE = () => MODES[mi].id;
+const stageLen = () => MODE() === 'rush' ? RUSH_LEN : CONFIG.stageLen;
+const gkey = () => `${DIFFS[di].id}-${s0}`;
+const tutNext = () => (wantTut || !tutDone) && MODE() === 'normal';
 
 // ---- 音 ----
 let ac = null;
@@ -369,9 +436,12 @@ const TUNES = {
     bass: 'D2 D3 D2 D3 D2 D3 D2 D3 | D2 D3 D2 D3 D2 D3 D2 D3 | Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 | A1 A2 A1 A2 A1 A2 C#2 E2' },
   boss: { bpm: 168, wave: 'square', drums: 2,
     lead: 'E5 . . E5 G5 . F#5 . | E5 . . B4 D5 - C5 B4 | E5 . . E5 G5 . A5 . | B5 - A5 G5 F#5 - D#5 -',
-    bass: 'E2 E3 E2 E3 E2 E3 E2 E3 | C2 C3 C2 C3 C2 C3 C2 C3 | A1 A2 A1 A2 A1 A2 A1 A2 | B1 B2 B1 B2 B1 B2 B1 B2' }
+    bass: 'E2 E3 E2 E3 E2 E3 E2 E3 | C2 C3 C2 C3 C2 C3 C2 C3 | A1 A2 A1 A2 A1 A2 A1 A2 | B1 B2 B1 B2 B1 B2 B1 B2' },
+  sky: { bpm: 128, wave: 'triangle', drums: 1,
+    lead: 'F5 - A5 C6 A5 - G5 F5 | E5 - G5 - C5 - . . | D5 - F5 A5 G5 - F5 D5 | E5 - - - C5 - . .',
+    bass: 'F2 . C3 . F2 . C3 . | C2 . G2 . C2 . G2 . | Bb2 . F3 . Bb2 . F3 . | C3 . G3 . C3 . E3 .' }
 };
-const STAGE_TUNE = ['hills', 'forest', 'snow', 'night', 'volcano'];
+const STAGE_TUNE = ['hills', 'forest', 'snow', 'night', 'volcano', 'sky'];
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const parse = str => str.replace(/\|/g, ' ').trim().split(/\s+/).map(tk => {
   const m = /^([A-G])(#|b)?(\d)$/.exec(tk);
@@ -443,11 +513,14 @@ function beep(f, d, type = 'square', to = f, vol = .08) {
 
 function reset() {
   const ch = CHARS[ci];
-  spd = CONFIG.startSpeed + s0 * CONFIG.stageSpeed; dist = 0; stars = 0; score = 0; obs = []; coins = []; parts = [];
+  spd = (CONFIG.startSpeed + s0 * CONFIG.stageSpeed) * DF().spd; dist = 0; stars = 0; score = 0; obs = []; coins = []; parts = [];
   items = []; pops = []; itemCd = 1400; bonus = 0; shield = false; hurt = 0; eff.inv = eff.mag = eff.wing = 0;
   boss = null; proj = []; pstars = []; shots = []; stageStart = 0; bossLoop = 0;
-  shield = !!ch.shield; runBoss = 0; runSmash = 0; runItems = 0; runJumps = 0; recMsg = '';
+  shield = !!ch.shield || DF().id === 'easy'; runBoss = 0; runSmash = 0; runItems = 0; runJumps = 0; recMsg = '';
   stg = s0; banner = null; gap = 420; P.r = ch.r; P.y = GY - P.r; P.vy = 0; P.jumps = 0; P.sq = 0; P.dead = false;
+  timeLeft = TIME_LIMIT; rt = 0; ghRec = []; ghPassed = false; endBy = ''; tut = null;
+  gh = MODE() === 'normal' && ghosts[gkey()] && Array.isArray(ghosts[gkey()].y) ? ghosts[gkey()] : null;
+  petGuard = curPet === 'neko';
   sgEl.textContent = stg + 1;
 }
 
@@ -463,7 +536,9 @@ function jump() {
 let playedOnce = false;
 function track(name, title) { try { window.goatcounter?.count?.({ path: name, title, event: true }); } catch (e) {} }
 function begin() {
-  audio(); reset(); st = 'play'; pick.disabled = true; jump();
+  audio(); reset();
+  if (tutNext()) { tut = { step: 0, hold: '', o: null }; wantTut = false; }
+  st = 'play'; pick.disabled = true; jump();
   dailyDone = load('mochiDaily') === today(); renderDaily();
   if (!playedOnce) { playedOnce = true; track('play', '遊んだ人（ページを開いて1回目のプレイ）'); }
   track('game', 'ゲームをはじめた回数');
@@ -472,6 +547,7 @@ function begin() {
 }
 function press() {
   if (paused) { paused = false; return; }
+  if (tut && tut.hold && st === 'play') { tut.hold = ''; jump(); return; }
   if (st === 'title') begin();
   else if (st === 'over') { if (t - overAt > .5) begin(); }
   else jump();
@@ -481,21 +557,41 @@ function spawn() {
   const S = STAGES[stg], ch = CHARS[ci], x = W + 60;
   const flyOk = stg > 0 || score >= CONFIG.flyFrom;
   let o;
-  if (flyOk && Math.random() < .22) o = { k: 'fly', f: S.fly, x, y: GY - 122, w: 34, h: 26, ph: rnd(0, 6) };
-  else { const k = S.ground[Math.floor(Math.random() * S.ground.length)]; o = { k, x, w: SIZE[k][0], h: SIZE[k][1] }; o.y = GY - o.h; }
+  if (flyOk && Math.random() < .22) { o = { k: 'fly', f: S.fly, x, y: GY - 122, w: 34, h: 26, ph: rnd(0, 6) }; reg('f:' + S.fly); }
+  else { const k = S.ground[Math.floor(Math.random() * S.ground.length)]; o = { k, x, w: SIZE[k][0], h: SIZE[k][1] }; o.y = GY - o.h; reg('o:' + k); }
   obs.push(o);
-  const air = 2 * ch.j / ch.g, min = spd * air * 1.12 + 150;
-  gap = rnd(min, min + 300) + o.w;
+  const air = 2 * ch.j / ch.g, min = spd * air * 1.12 + 150 * DF().gap;
+  gap = rnd(min, min + 300 * DF().gap) + o.w;
   const c0 = x + gap / 2 + o.w / 2;
   if (itemCd <= 0) {
     const pool = ITEMS.filter(it => !(it.id === 'heart' && shield));
     let r = Math.random() * pool.reduce((a, it) => a + it.w, 0), it = pool[0];
     for (const p of pool) { r -= p.w; if (r <= 0) { it = p; break; } }
-    items.push({ k: it.id, x: c0, y: GY - rnd(70, 140) });
-    itemCd = rnd(ITEM_GAP[0], ITEM_GAP[1]);
+    items.push({ k: it.id, x: c0, y: GY - rnd(70, 140) }); reg('i:' + it.id);
+    itemCd = rnd(ITEM_GAP[0], ITEM_GAP[1]) * (curPet === 'fairy' ? .65 : 1);
   } else if (Math.random() < .6) {
     const hy = rnd(50, 150);
     for (let i = -1; i <= 1; i++) coins.push({ x: c0 + i * 38, y: GY - hy - (i ? 0 : 18), got: false });
+  }
+}
+
+// ---- はじめての練習 ----
+function tutTick() {
+  const ch = CHARS[ci];
+  const put = (k, w, h) => { tut.o = { k, x: W + 40, w, h, y: GY - h }; obs.push(tut.o); reg('o:' + k); };
+  if (tut.step === 0) {
+    if (!tut.o) put('rock', 62, 32);
+    if (tut.o.x - P.x < spd * ch.j / ch.g - 31 && P.jumps === 0) { tut.hold = 'タップでジャンプ！'; tut.step = 1; }
+  } else if (tut.step === 1) {
+    if (tut.o.x + tut.o.w < P.x - 60) { put('post', 30, 140); tut.step = 2; }
+  } else if (tut.step === 2) {
+    if (tut.o.x - P.x < spd * (ch.j + ch.j2) / ch.g - 10 && P.jumps === 0) { tut.hold = '高いかべ！まずはジャンプ'; tut.step = 3; }
+  } else if (tut.step === 3) {
+    if (P.jumps >= 2) tut.step = 4;
+    else if (P.jumps === 1 && P.vy > -60) { tut.hold = '空中でもう一回タップ！2段ジャンプ'; tut.step = 4; }
+  } else if (tut.o.x + tut.o.w < P.x - 60) {
+    tut = null; tutDone = true; save('mochiTut', '1'); gap = 300; stageStart = Math.floor(dist / 20);
+    banner = { text: '練習おわり！', sub: 'あとは自由に走ろう。ボスをめざせ！', t: 3 }; chime();
   }
 }
 
@@ -509,13 +605,26 @@ function hitRect(o) {
 }
 const flyY = o => o.y + o.h / 2 + Math.sin(t * 5 + o.ph) * 10;
 
-function die() {
-  st = 'over'; overAt = t; P.dead = true; shake = .35; pick.disabled = false;
-  puff(P.x, P.y, 18, '#ffd0dc');
-  beep(300, .4, 'sawtooth', 60, .1); buzz(120);
+function die(by = 'crash') {
+  if (st !== 'play') return;
+  endBy = by; st = 'over'; overAt = t; pick.disabled = false;
+  if (by === 'crash') { P.dead = true; shake = .35; puff(P.x, P.y, 18, '#ffd0dc'); beep(300, .4, 'sawtooth', 60, .1); buzz(120); }
+  else [784, 659, 523, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .14, 'square', f, .06), i * 110));
   if (score > best) { best = score; save('mochiBest', best); }
+  if (MODE() === 'time' && score >= 500) award('ta500');
+  saveGhost();
   save('mochiStarsAll', totalStars); save('mochiWallet', wallet); addRec(); checkUnlocks(); renderHats();
+  if (zkDirty) renderZukan();
   rankMsg = ''; submit(score, stars, stg, CHARS[ci].id);
+}
+
+// ゴースト: ふつうモードでベストをこえたら、その回の動き（0.1 秒ごとの高さ）をのこす
+function saveGhost() {
+  if (MODE() !== 'normal' || score <= 0) return;
+  const k = gkey(), old = ghosts[k];
+  if (old && old.s >= score) return;
+  ghosts[k] = { s: score, d: Math.round(dist), c: CHARS[ci].id, y: ghRec.slice(0, 6000) };
+  save('mochiGhost', JSON.stringify(ghosts));
 }
 
 function pop(text, c) { pops.push({ text, c, x: P.x, y: P.y - P.r - 22, l: 1.2 }); }
@@ -541,8 +650,10 @@ function smash(o, pts) {
 // ぶつかったとき。true ならゲームオーバー
 function bump(o) {
   if (o.broken) return false;
+  if (tut) { if (!o.oops) { o.oops = true; hurt = .6; pop('おしい！', '#ffffff'); } return false; }
   if (eff.inv > 0) { smash(o, true); return false; }
   if (hurt > 0) return false;
+  if (petGuard) { petGuard = false; hurt = 1.2; shake = .2; smash(o, false); pop('こねこが守った！', '#ffb766'); beep(700, .2, 'triangle', 350, .1); return false; }
   if (shield) { shield = false; hurt = 1.2; shake = .2; smash(o, false); pop('ハートが守った！', '#ff5a8a'); award('heart'); beep(520, .25, 'triangle', 260, .1); return false; }
   die(); return true;
 }
@@ -551,6 +662,7 @@ function bump(o) {
 function startBoss() {
   const i = stg, B = BOSSES[i];
   const hp = BOSS_HP + Math.floor(i / 2) + bossLoop;
+  reg('b:' + B.id);
   boss = { i, hp, max: hp, x: W + 160, y: GY - 80 + B.hy, t: 0, atk: 1.2, n: 0, hit: 0, dying: 0, toss: 0 };
   banner = { text: `ボス　${B.name}`, sub: '光るほしを取ると反撃できる！', t: 3 };
   [196, 185, 175, 165].forEach((f, k) => setTimeout(() => beep(f, .22, 'sawtooth', f * .9, .07), k * 220));
@@ -578,7 +690,7 @@ function updBoss(dt) {
       beep(air ? 300 : 160, .12, 'square', air ? 200 : 110, .06);
     }
   }
-  const pv = 360 + b.i * 40;
+  const pv = (360 + b.i * 40) * DF().pv;
   for (const p of proj) { p.x -= pv * dt; p.rot -= pv * dt / 15; }
   for (const p of pstars) p.x -= 230 * dt;
   for (const p of proj) if ((p.x - P.x) ** 2 + (p.y - P.y) ** 2 < (P.r * .85 + p.r) ** 2 && bump(p)) return;
@@ -626,7 +738,7 @@ function endBoss() {
 
 function nextStage(si) {
   stg = si; fade = .8; sgEl.textContent = si + 1;
-  const isNew = si > reached;
+  const isNew = si > reached && MODE() !== 'rush';
   if (isNew) { reached = si; save('mochiStage', si); renderStages(); checkUnlocks(); }
   banner = { text: `ステージ ${si + 1}　${STAGES[si].name}`, sub: isNew ? 'スタート地点に追加！' : '', t: 2.6 };
   [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, .14, 'square', f, .06), i * 110));
@@ -639,22 +751,24 @@ function update(dt) {
   for (const c of clouds) { c.x -= (10 + run * .04) * dt * c.s; if (c.x < -120) { c.x = W + rnd(20, 120); c.y = rnd(40, 150); } }
 
   if (st === 'play') {
-    spd = Math.min(CONFIG.maxSpeed, spd + CONFIG.speedUp * dt);
-    dist += dx;
+    spd = Math.min(CONFIG.maxSpeed * DF().max, spd + CONFIG.speedUp * DF().up * dt);
+    dist += dx; rt += dt;
     P.vy += ch.g * dt; P.y += P.vy * dt;
     if (P.y >= GY - P.r) {
       if (P.vy > 400) { P.sq = Math.min(.8, P.vy / 1400); puff(P.x, GY, 5, '#e8c9a4'); }
       P.y = GY - P.r; P.vy = 0; P.jumps = 0;
     }
-    if (!boss && dist / 20 < stageStart + CONFIG.stageLen) { gap -= dx; itemCd -= dx; if (gap <= 0) spawn(); }
+    if (tut) tutTick();
+    else if (!boss && dist / 20 < stageStart + stageLen()) { gap -= dx; itemCd -= dx; if (gap <= 0) spawn(); }
     for (const k in eff) eff[k] = Math.max(0, eff[k] - dt);
     hurt = Math.max(0, hurt - dt);
     for (const o of obs) o.x -= dx;
     for (const c of coins) {
       c.x -= dx;
-      if (eff.mag > 0) {
+      const mr = eff.mag > 0 ? 280 : curPet === 'piyo' ? 120 : 0;
+      if (mr) {
         const ddx = P.x - c.x, ddy = P.y - c.y, d = Math.hypot(ddx, ddy);
-        if (d < 280 && d > 1) { const v = Math.min(d, 900 * dt); c.x += ddx / d * v; c.y += ddy / d * v; }
+        if (d < mr && d > 1) { const v = Math.min(d, (eff.mag > 0 ? 900 : 520) * dt); c.x += ddx / d * v; c.y += ddy / d * v; }
       }
     }
     for (const it of items) {
@@ -678,15 +792,22 @@ function update(dt) {
     obs = obs.filter(o => !o.broken);
     if (boss && st === 'play') updBoss(dt);
     const ds = Math.floor(dist / 20);
-    score = ds + stars * CONFIG.starPoint * (ch.starX || 1) + bonus;
+    score = Math.floor((ds + stars * CONFIG.starPoint * (ch.starX || 1) + bonus) * DF().x);
     scoreMissions(); checkDaily();
-    if (!boss && st === 'play' && ds >= stageStart + CONFIG.stageLen && !obs.some(o => o.x > P.x)) startBoss();
+    if (MODE() === 'normal') { const gi = Math.floor(rt * 10); while (ghRec.length <= gi && ghRec.length < 6000) ghRec.push(Math.max(0, Math.round(GY - P.r - P.y))); }
+    if (gh && !ghPassed && st === 'play' && dist > gh.d) { ghPassed = true; pop('ベストの地点をこえた！', '#ffe14d'); chime(); }
+    if (!boss && !tut && st === 'play' && ds >= stageStart + stageLen() && !obs.some(o => o.x > P.x)) startBoss();
+    if (MODE() === 'time' && st === 'play') { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; die('time'); } }
   } else if (st === 'over') {
     P.vy += ch.g * dt; P.y = Math.min(GY - P.r, P.y + P.vy * dt);
   } else {
     P.y = GY - P.r - Math.abs(Math.sin(t * 3)) * 26;
   }
   P.sq *= Math.pow(.0005, dt);
+  const fairy = curPet === 'fairy';
+  const py = st === 'play' ? P.y + (fairy ? -26 + Math.sin(t * 3) * 5 : P.r - 12) : fairy ? GY - 62 + Math.sin(t * 3) * 6 : GY - 12 - Math.abs(Math.sin(t * 3 + 1)) * 16;
+  pet.y += (py - pet.y) * Math.min(1, dt * 8); if (!fairy) pet.y = Math.min(GY - 12, pet.y);
+  pet.x = P.x - 46;
   for (const p of pops) { p.y -= 40 * dt; p.l -= dt; }
   pops = pops.filter(p => p.l > 0);
   for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.l -= dt; }
@@ -736,6 +857,7 @@ function weather(S) {
     const a = hash(i), b = hash(i + 50), c = hash(i + 100);
     if (k === 'snow') { cx.globalAlpha = .9; circle(wrap(a * W * 1.3 - t * (15 + c * 25) - scroll * .25, W + 40) - 20, wrap(b * H + t * (30 + c * 40), H + 20) - 10, 1.5 + c * 2.5, '#fff'); }
     else if (k === 'ember') { cx.globalAlpha = .5 + .5 * Math.sin(t * 6 + i); circle(wrap(a * W - scroll * .3 + Math.sin(t + i) * 20, W + 40) - 20, H - wrap(b * H + t * (25 + c * 35), H + 20), 1.5 + c * 2, '#ffb02e'); }
+    else if (k === 'sparkle' && i < 24) { cx.globalAlpha = .3 + .7 * Math.abs(Math.sin(t * 2.5 + i)); cx.fillStyle = '#fffbe0'; star(wrap(a * W * 1.2 - scroll * .2, W + 40) - 20, 20 + b * (GY - 80) + Math.sin(t + i) * 8, 3 + c * 3, t + i); cx.fill(); }
     else if (k === 'firefly' && i < 18) { cx.globalAlpha = .25 + .75 * Math.abs(Math.sin(t * 2 + i)); circle(wrap(a * W - scroll * .35 + Math.sin(t * .7 + i) * 30, W + 40) - 20, GY - 40 - b * 160 + Math.sin(t * 1.3 + i * 2) * 14, 2.5, '#f4ff8a'); }
   }
   cx.globalAlpha = 1;
@@ -779,15 +901,55 @@ function volcanoes(C) {
   }
 }
 
+function castles() {
+  const off = scroll * .1, P0 = 820, wall = '#c9bdf0', roof = '#ff9ec4', win = 'rgba(90,70,150,.45)';
+  for (let i = Math.floor(off / P0) - 1; i < off / P0 + 2; i++) {
+    const x = i * P0 - off + 300 + hash(i + 40) * 160, by = GY - 64;
+    cx.fillStyle = wall; cx.fillRect(x - 58, by - 72, 116, 72);
+    for (let k = -58; k < 58; k += 20) cx.fillRect(x + k, by - 82, 11, 10);
+    for (const [dx, h] of [[-66, 112], [66, 112], [0, 152]]) {
+      cx.fillStyle = wall; cx.fillRect(x + dx - 15, by - h, 30, h);
+      poly([[x + dx - 21, by - h + 2], [x + dx + 21, by - h + 2], [x + dx, by - h - 38]], roof);
+      cx.strokeStyle = '#8f7cc9'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x + dx, by - h - 38); cx.lineTo(x + dx, by - h - 54); cx.stroke();
+      poly([[x + dx, by - h - 54], [x + dx + 14, by - h - 49], [x + dx, by - h - 44]], '#ffd23f');
+      cx.fillStyle = win; cx.beginPath(); cx.roundRect(x + dx - 5, by - h + 22, 10, 15, [5, 5, 0, 0]); cx.fill();
+    }
+    cx.fillStyle = win; cx.beginPath(); cx.roundRect(x - 14, by - 34, 28, 34, [14, 14, 0, 0]); cx.fill();
+    cx.globalAlpha = .95; for (let k = -4; k <= 4; k++) circle(x + k * 30, by + 4 + Math.abs(k) * 2, 28 - Math.abs(k) * 2, '#ffffff'); cx.globalAlpha = 1;
+  }
+}
+
+// 期間限定イベントのかざり（画面の上のライト・旗）
+function eventDeco() {
+  if (!EV) return;
+  if (EV === 'xmas' && STAGES[stg].wx !== 'snow') weather({ wx: 'snow' });
+  const L = 80, o = scroll * .3, base = Math.floor(o / L), off = o - base * L;
+  cx.strokeStyle = EV === 'xmas' ? '#2f6a3a' : '#b8322a'; cx.lineWidth = 3; cx.beginPath();
+  for (let k = -1; k < W / L + 2; k++) { const x = k * L - off; cx.moveTo(x, 4); cx.quadraticCurveTo(x + L / 2, 26, x + L, 4); }
+  cx.stroke();
+  for (let k = -1; k < W / L + 2; k++) {
+    const x = k * L - off, seg = base + k;
+    for (let j = 1; j <= 3; j++) {
+      const u = j / 4, bx = x + L * u, by = 4 + 2 * u * (1 - u) * 22;
+      if (EV === 'xmas') {
+        const c = ['#ff5a5a', '#ffd23f', '#5fd068', '#4aa8ff'][(seg * 3 + j) & 3], on = Math.sin(t * 3 + seg * 3 + j) > -.2;
+        if (on) { cx.globalAlpha = .35; circle(bx, by + 6, 9, c); cx.globalAlpha = 1; }
+        circle(bx, by + 6, 4.5, on ? c : '#6b5a5a');
+      } else poly([[bx - 10, by - 1], [bx + 10, by + 1], [bx, by + 18]], (seg * 3 + j) % 2 ? '#e8413a' : '#ffffff');
+    }
+  }
+}
+
 function scene(S) {
   const C = S.c;
   sky(S);
   hills(scroll, .08, GY - 120, 40, 22, C.far, 1);
   if (S.deco === 'volcano') volcanoes(C);
+  if (S.deco === 'castle') castles();
   hills(scroll, .22, GY - 60, 34, 14, C.mid, 4);
   const k = .45, base = GY - 18;
   hills(scroll, k, base, 18, 8, C.near, 7);
-  if (S.deco !== 'volcano') {
+  if (S.deco !== 'volcano' && S.deco !== 'castle') {
     const o0 = scroll * k, i0 = Math.floor(o0 / 150) - 1;
     for (let i = i0; i < i0 + W / 150 + 3; i++) {
       if (hash(i) < (S.deco === 'round' ? .45 : .25)) continue;
@@ -875,6 +1037,23 @@ function drawObs(o, S) {
       for (let i = 0; i < 3; i++) { const p = wrap(t * 1.2 + i / 3, 1); cx.globalAlpha = 1 - p; circle(x + 20 + i * 30, GY - p * 22, 4 + p * 3, '#ff8a2a'); }
       cx.globalAlpha = 1; break;
     }
+    case 'tower': {
+      cx.fillStyle = '#e9e3fb'; cx.beginPath(); cx.roundRect(x + 2, y + 18, w - 4, h - 16, 4); cx.fill();
+      cx.strokeStyle = '#c3b6ea'; cx.lineWidth = 2; cx.beginPath();
+      for (let yy = y + 30; yy < GY - 2; yy += 12) { cx.moveTo(x + 3, yy); cx.lineTo(x + w - 3, yy); }
+      cx.stroke();
+      cx.fillStyle = '#5a4a8a'; cx.beginPath(); cx.roundRect(m - 5, y + 26, 10, 14, [5, 5, 0, 0]); cx.fill();
+      poly([[x - 4, y + 20], [x + w + 4, y + 20], [m, y]], '#ff8fb8');
+      poly([[m, y], [x + w + 4, y + 20], [m + 4, y + 20]], 'rgba(0,0,0,.12)'); break;
+    }
+    case 'block': {
+      cx.fillStyle = '#d4cbf0'; cx.beginPath(); cx.roundRect(x, y, w, h, 6); cx.fill();
+      cx.fillStyle = '#efeaff'; cx.fillRect(x + 4, y + 3, w - 8, 5);
+      cx.strokeStyle = '#ab9edb'; cx.lineWidth = 2; cx.beginPath();
+      cx.moveTo(x, y + h / 2); cx.lineTo(x + w, y + h / 2); cx.moveTo(m, y + 8); cx.lineTo(m, y + h / 2);
+      cx.moveTo(x + w * .25, y + h / 2); cx.lineTo(x + w * .25, y + h); cx.moveTo(x + w * .75, y + h / 2); cx.lineTo(x + w * .75, y + h);
+      cx.stroke(); break;
+    }
     case 'fly': drawFly(o); break;
   }
 }
@@ -903,6 +1082,13 @@ function drawFly(o) {
     cx.globalAlpha = .75; ell(x, y - 6, 10, 9, '#9fe8ff'); cx.globalAlpha = 1;
     ell(x, y + 2, 22, 7, '#c9d2e8'); ell(x, y + 4, 22, 4, '#8f98b8');
     for (let i = -2; i <= 2; i++) circle(x + i * 8, y + 4, 2, Math.floor(t * 6 + i) % 2 ? '#ffe36b' : '#ff6aa8');
+  } else if (o.f === 'cloud') {
+    if (Math.sin(t * 12 + o.ph) > .3) poly([[x - 2, y + 10], [x + 5, y + 10], [x + 1, y + 16], [x + 6, y + 16], [x - 3, y + 27], [x, y + 18], [x - 5, y + 18]], '#ffe14d');
+    circle(x - 10, y + 2, 10, '#7a7f9a'); circle(x + 2, y - 4, 13, '#7a7f9a'); circle(x + 13, y + 2, 9, '#7a7f9a');
+    cx.fillStyle = '#7a7f9a'; cx.beginPath(); cx.roundRect(x - 18, y + 1, 38, 11, 5); cx.fill();
+    cx.globalAlpha = .35; circle(x - 2, y - 8, 6, '#ffffff'); cx.globalAlpha = 1;
+    cx.strokeStyle = ink; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x - 9, y - 4); cx.lineTo(x - 3, y - 2); cx.moveTo(x + 10, y - 4); cx.lineTo(x + 4, y - 2); cx.stroke();
+    circle(x - 5, y + 2, 2.2, '#fff'); circle(x + 6, y + 2, 2.2, '#fff');
   } else {
     const fk = Math.sin(t * 18) * 2;
     poly([[x - 13, y + 4], [x - 4 + fk, y - 26], [x + 3, y - 12], [x + 9 - fk, y - 22], [x + 13, y + 4]], '#ff6a2a');
@@ -999,6 +1185,19 @@ function hatFront(id, top, s) {
     cx.save(); path(); cx.clip(); cx.fillStyle = '#ffd23f'; for (let k = 0; k < 4; k++) { cx.beginPath(); cx.moveTo(-12 * s, -k * 6 * s - 2 * s); cx.lineTo(12 * s, -k * 6 * s - 6 * s); cx.lineTo(12 * s, -k * 6 * s - 3 * s); cx.lineTo(-12 * s, -k * 6 * s + 1 * s); cx.fill(); } cx.restore();
     path(); cx.stroke(); circle(0, -22 * s, 3.6 * s, '#ff5a36'); cx.beginPath(); cx.arc(0, -22 * s, 3.6 * s, 0, Math.PI * 2); cx.stroke();
     cx.restore();
+  } else if (id === 'santa') {
+    cx.save(); cx.translate(0, top + 5 * s);
+    cx.beginPath(); cx.moveTo(-13 * s, 0); cx.quadraticCurveTo(-6 * s, -24 * s, 9 * s, -21 * s); cx.quadraticCurveTo(19 * s, -18 * s, 21 * s, -6 * s); cx.lineTo(12 * s, 0); cx.closePath();
+    cx.fillStyle = '#e8413a'; cx.fill(); cx.stroke();
+    cx.fillStyle = '#ffffff'; cx.beginPath(); cx.roundRect(-15 * s, -4 * s, 30 * s, 8 * s, 4 * s); cx.fill(); cx.stroke();
+    circle(21 * s, -5 * s, 4.2 * s, '#ffffff'); cx.beginPath(); cx.arc(21 * s, -5 * s, 4.2 * s, 0, Math.PI * 2); cx.stroke();
+    cx.restore();
+  } else if (id === 'kagami') {
+    const y = top + 4 * s;
+    cx.fillStyle = '#ffffff'; cx.beginPath(); cx.ellipse(0, y - 4 * s, 13 * s, 6 * s, 0, 0, Math.PI * 2); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.ellipse(0, y - 12 * s, 9 * s, 5 * s, 0, 0, Math.PI * 2); cx.fill(); cx.stroke();
+    cx.fillStyle = '#ff9a2a'; cx.beginPath(); cx.arc(0, y - 19 * s, 5 * s, 0, Math.PI * 2); cx.fill(); cx.stroke();
+    ell(4 * s, y - 24 * s, 4 * s, 2 * s, '#3f9a4a', -.5);
   } else if (id === 'crown') {
     const y = top + 4 * s, w = 12 * s;
     cx.beginPath(); cx.moveTo(-w, y); cx.lineTo(-w, y - 9 * s); cx.lineTo(-w / 2, y - 4 * s); cx.lineTo(0, y - 13 * s); cx.lineTo(w / 2, y - 4 * s); cx.lineTo(w, y - 9 * s); cx.lineTo(w, y); cx.closePath();
@@ -1011,6 +1210,33 @@ function dressed(ch, r, rx, ry, dead, blink, hat) {
   if (hat && hat !== 'none') hatBack(hat, top, s);
   body(ch, r, rx, ry, dead, blink);
   if (hat && hat !== 'none') hatFront(hat, top, s);
+}
+
+// ---- おともの絵（x, y が体の中心） ----
+function drawPet(id, x, y, s) {
+  cx.strokeStyle = '#3b2216'; cx.lineWidth = 2 * Math.min(1.5, s); cx.lineJoin = 'round'; cx.lineCap = 'round';
+  if (id === 'piyo') {
+    cx.fillStyle = '#ffe04a'; cx.beginPath(); cx.arc(x, y, 10 * s, 0, Math.PI * 2); cx.fill(); cx.stroke();
+    poly([[x + 9 * s, y - 2 * s], [x + 15 * s, y + 1 * s], [x + 9 * s, y + 4 * s]], '#ff9a2a');
+    ell(x - 3 * s, y + 2 * s, 5 * s, 3 * s, '#f5c21a', -.3);
+    circle(x + 4 * s, y - 3 * s, 1.8 * s, '#3b2216');
+    cx.globalAlpha = .55; circle(x + 3 * s, y + 3 * s, 2 * s, '#ff8fa6'); cx.globalAlpha = 1;
+  } else if (id === 'neko') {
+    const lw = cx.lineWidth;
+    cx.strokeStyle = '#e08a3a'; cx.lineWidth = 3.5 * s; cx.beginPath(); cx.moveTo(x - 7 * s, y + 5 * s); cx.quadraticCurveTo(x - 18 * s, y + 3 * s, x - 15 * s, y - 8 * s); cx.stroke();
+    cx.strokeStyle = '#3b2216'; cx.lineWidth = lw;
+    for (const d of [-1, 1]) { cx.fillStyle = '#ffb766'; cx.beginPath(); cx.moveTo(x + d * 3 * s, y - 7 * s); cx.lineTo(x + d * 8 * s, y - 15 * s); cx.lineTo(x + d * 10 * s, y - 4 * s); cx.closePath(); cx.fill(); cx.stroke(); }
+    cx.fillStyle = '#ffb766'; cx.beginPath(); cx.arc(x, y, 10 * s, 0, Math.PI * 2); cx.fill(); cx.stroke();
+    circle(x - 4 * s, y - 1 * s, 1.7 * s, '#3b2216'); circle(x + 4 * s, y - 1 * s, 1.7 * s, '#3b2216');
+    poly([[x - 1.5 * s, y + 2 * s], [x + 1.5 * s, y + 2 * s], [x, y + 3.5 * s]], '#ff6f8a');
+    cx.globalAlpha = .5; circle(x - 7 * s, y + 3 * s, 2 * s, '#ff8fa6'); circle(x + 7 * s, y + 3 * s, 2 * s, '#ff8fa6'); cx.globalAlpha = 1;
+  } else if (id === 'fairy') {
+    cx.globalAlpha = .3 + .15 * Math.sin(t * 5); circle(x, y, 15 * s, '#fff6b0'); cx.globalAlpha = 1;
+    const fl = Math.sin(t * 20) * .25;
+    ell(x - 7 * s, y - 5 * s, 6 * s, 3.5 * s, 'rgba(200,240,255,.9)', -.7 + fl); ell(x + 7 * s, y - 5 * s, 6 * s, 3.5 * s, 'rgba(200,240,255,.9)', .7 - fl);
+    cx.fillStyle = '#ffe14d'; star(x, y + 1 * s, 10 * s, 0); cx.fill(); cx.stroke();
+    circle(x - 2.5 * s, y + 1 * s, 1.4 * s, '#3b2216'); circle(x + 2.5 * s, y + 1 * s, 1.4 * s, '#3b2216');
+  }
 }
 
 // ---- ボスの絵 ----
@@ -1073,6 +1299,25 @@ function drawBoss(b) {
       ell(x, y + 10, R * 1.2, R * .38, '#c9d2e8'); ell(x, y + 18, R * 1.2, R * .22, '#8f98b8');
       for (let k = -3; k <= 3; k++) circle(x + k * 22, y + 14, 4.5, Math.floor(t * 6 + k) % 2 ? '#ffe36b' : '#ff6aa8');
       cx.globalAlpha *= .18; poly([[x - 30, y + 24], [x + 30, y + 24], [x + 60, GY], [x - 60, GY]], '#9fe8ff'); cx.globalAlpha = 1; break;
+    }
+    case 'dragon': {
+      const fl = Math.sin(t * 6) * .5;
+      for (const d of [-1, 1]) {
+        cx.save(); cx.translate(x + d * R * .5, y - R * .3); cx.rotate(d * fl * .5);
+        poly([[0, 0], [d * R * .95, -R * .7], [d * R * .8, -R * .2], [d * R * 1.02, -R * .05], [d * R * .6, R * .2]], '#3aa37a');
+        poly([[0, 0], [d * R * .95, -R * .7], [d * R * .55, -R * .25]], '#5cc792');
+        cx.restore();
+      }
+      poly([[x + R * .6, y + R * .45], [x + R * 1.3, y + R * .8 + fl * 14], [x + R * 1.45, y + R * .6 + fl * 14], [x + R * .75, y + R * .2]], '#5fd0a0');
+      ell(x, y + 8, R * .88, R * .84, '#5fd0a0');
+      ell(x - 4, y + 26, R * .55, R * .48, '#e8fff4');
+      cx.globalAlpha *= .4; ell(x + 26, y + 10, R * .35, R * .6, '#3aa37a'); cx.globalAlpha = Math.min(1, cx.globalAlpha / .4);
+      poly([[x - 30, y - R * .62], [x - 42, y - R * 1.08], [x - 16, y - R * .72]], '#ffe9a8');
+      poly([[x + 30, y - R * .62], [x + 42, y - R * 1.08], [x + 16, y - R * .72]], '#ffe9a8');
+      for (const k of [-1, 0, 1]) poly([[x + k * 14 - 7, y - R * .74], [x + k * 14, y - R * .95], [x + k * 14 + 7, y - R * .74]], '#ff9ec4');
+      bossFace(x - 4, y - 10, .85, hit, '#ffffff', '#1f3a2a');
+      circle(x - 12, y + 16, 2.6, '#1f3a2a'); circle(x + 4, y + 16, 2.6, '#1f3a2a');
+      break;
     }
     default: {
       const fk = Math.sin(t * 16) * 4;
@@ -1153,15 +1398,41 @@ function drawItem(it) {
   itemIcon(it.k, it.x, y, 12);
   cx.globalAlpha = .9; circle(it.x - 9, y - 10, 3, '#fff'); cx.globalAlpha = 1;
 }
+function tag(text, x, y, align, c = '#ffffff') {
+  cx.font = '800 15px "M PLUS Rounded 1c", system-ui, sans-serif'; cx.textAlign = 'left';
+  const w = cx.measureText(text).width + 22, x0 = align === 'left' ? x : x - w;
+  cx.fillStyle = 'rgba(20,10,30,.55)'; cx.beginPath(); cx.roundRect(x0, y - 14, w, 27, 13.5); cx.fill();
+  cx.fillStyle = c; cx.fillText(text, x0 + 11, y + 5); cx.textAlign = 'center';
+}
 function hud() {
-  const list = [...ITEMS.filter(d => d.time && eff[d.id] > 0).map(d => [d.id, eff[d.id] / d.time]), ...(shield ? [['heart', 1]] : [])];
+  const list = [...ITEMS.filter(d => d.time && eff[d.id] > 0).map(d => [d.id, eff[d.id] / d.time]), ...(shield ? [['heart', 1]] : []), ...(petGuard ? [['neko', 1]] : [])];
+  if (MODE() === 'time') tag(`のこり ${Math.ceil(timeLeft)} 秒`, 12, 74, 'left', timeLeft < 10 && Math.sin(t * 10) > 0 ? '#ff8a66' : '#ffffff');
+  if (gh && !ghPassed && gh.d > dist && !(boss && !boss.dying)) tag(`ベストまで あと ${Math.ceil((gh.d - dist) / 20)}`, W - 12, H - 24, 'right');
   list.forEach(([k, f], i) => {
     const x = 30 + i * 46, y = 30;
     cx.fillStyle = 'rgba(20,10,30,.45)'; cx.beginPath(); cx.arc(x, y, 19, 0, Math.PI * 2); cx.fill();
-    itemIcon(k, x, y, 10);
+    if (k === 'neko') drawPet('neko', x, y + 2, .95); else itemIcon(k, x, y, 10);
     cx.strokeStyle = f < .25 && Math.sin(t * 20) > 0 ? '#ff5a36' : '#ffffff'; cx.lineWidth = 3; cx.lineCap = 'round';
     cx.beginPath(); cx.arc(x, y, 19, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); cx.stroke();
   });
+}
+
+const gcv = document.createElement('canvas'); gcv.width = gcv.height = 160;
+function drawGhost() {
+  if (!gh || st !== 'play') return;
+  const i = Math.floor(rt * 10); if (i >= gh.y.length) return;
+  const gc = CHARS.find(c => c.id === gh.c) || CHARS[0], h = +gh.y[i] || 0, old = cx;
+  cx = gcv.getContext('2d'); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, 160, 160); cx.setTransform(2, 0, 0, 2, 80, 80);
+  body(gc, gc.r, gc.r, gc.r, false, false);
+  cx = old; cx.globalAlpha = .4; cx.drawImage(gcv, P.x - 40, GY - gc.r - h - 40, 80, 80); cx.globalAlpha = 1;
+}
+function drawFlag() {
+  if (!gh || st !== 'play') return;
+  const fx = P.x + (gh.d - dist);
+  if (fx < -60 || fx > W + 60) return;
+  cx.strokeStyle = '#6b4a2a'; cx.lineWidth = 4; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(fx, GY + 2); cx.lineTo(fx, GY - 86); cx.stroke();
+  poly([[fx + 2, GY - 86], [fx + 58, GY - 74], [fx + 2, GY - 60]], '#ff5a8a');
+  cx.fillStyle = '#ffffff'; cx.font = '800 12px "M PLUS Rounded 1c", system-ui, sans-serif'; cx.textAlign = 'center'; cx.fillText('ベスト', fx + 22, GY - 69);
 }
 
 function drawPlayer() {
@@ -1192,6 +1463,8 @@ function draw() {
   cx.save();
   if (shake > 0) cx.translate(rnd(-1, 1) * shake * 18, rnd(-1, 1) * shake * 18);
   scene(S);
+  eventDeco();
+  drawFlag();
   for (const c of coins) {
     const y = c.y + Math.sin(t * 4 + c.x * .02) * 4;
     cx.fillStyle = '#ffd23f'; star(c.x, y, 14, t * 2); cx.fill();
@@ -1200,6 +1473,8 @@ function draw() {
   for (const it of items) drawItem(it);
   for (const o of obs) drawObs(o, S);
   drawBossStuff();
+  drawGhost();
+  if (curPet !== 'none') drawPet(curPet, pet.x, pet.y, 1);
   drawPlayer();
   for (const p of parts) { cx.globalAlpha = Math.max(0, p.l / p.m); circle(p.x, p.y, p.r, p.c); }
   cx.globalAlpha = 1;
@@ -1226,6 +1501,15 @@ function draw() {
     if (banner.sub) { cx.fillStyle = '#ffd23f'; cx.font = `800 15px ${f}`; cx.fillText(banner.sub, W / 2, 78); }
     cx.globalAlpha = 1;
   }
+  if (tut && tut.hold && st === 'play' && !paused) {
+    cx.fillStyle = 'rgba(20,10,30,.35)'; cx.fillRect(0, 0, W, H);
+    const pl = .5 + .5 * Math.sin(performance.now() / 160);
+    cx.strokeStyle = `rgba(255,255,255,${.5 + .5 * pl})`; cx.lineWidth = 4; cx.beginPath(); cx.arc(P.x, P.y, P.r + 12 + pl * 8, 0, Math.PI * 2); cx.stroke();
+    const bw = Math.min(W - 24, 420);
+    cx.fillStyle = 'rgba(255,255,255,.95)'; cx.beginPath(); cx.roundRect(W / 2 - bw / 2, 40, bw, 78, 18); cx.fill();
+    cx.fillStyle = '#3b2216'; cx.font = `800 24px ${f}`; cx.fillText(tut.hold, W / 2, 76);
+    cx.fillStyle = '#86553f'; cx.font = `500 15px ${f}`; cx.fillText('れんしゅう中。ぶつかっても大丈夫', W / 2, 102);
+  }
   if (paused) {
     cx.fillStyle = 'rgba(20,10,30,.55)'; cx.fillRect(0, 0, W, H);
     cx.fillStyle = '#fff'; cx.font = `800 40px ${f}`; cx.fillText('ひとやすみ', W / 2, H * .42);
@@ -1236,10 +1520,12 @@ function draw() {
     cx.fillRect(0, 0, W, H);
     cx.fillStyle = C.text;
     if (st === 'title') {
-      cx.font = `800 40px ${f}`; cx.fillText('タップでスタート', W / 2, H * .36);
+      cx.font = `800 40px ${f}`; cx.fillText(tutNext() ? 'タップで練習スタート' : 'タップでスタート', W / 2, H * .36);
       cx.font = `500 18px ${f}`; cx.fillText(`${CHARS[ci].name} で ステージ ${s0 + 1}「${S.name}」から`, W / 2, H * .36 + 36);
+      cx.fillText(`むずかしさ：${DF().name}　モード：${MODES[mi].name}`, W / 2, H * .36 + 62);
+      if (EV) { cx.font = `800 18px ${f}`; cx.fillStyle = S.dark ? '#ffd23f' : '#e8413a'; cx.fillText(EV === 'xmas' ? 'メリークリスマス！期間限定のきせかえがあるよ' : 'あけましておめでとう！期間限定のきせかえがあるよ', W / 2, H * .36 + 92); }
     } else {
-      cx.font = `800 44px ${f}`; cx.fillText('ざんねん！', W / 2, H * .28);
+      cx.font = `800 44px ${f}`; cx.fillText(endBy === 'time' ? 'タイムアップ！' : 'ざんねん！', W / 2, H * .28);
       cx.font = `800 26px ${f}`; cx.fillText(`スコア ${score}　ほし ${stars}`, W / 2, H * .28 + 44);
       if (score >= best && score > 0) { cx.fillStyle = S.dark ? '#ffd23f' : '#ff5a36'; cx.fillText('ベスト更新！', W / 2, H * .28 + 80); cx.fillStyle = C.text; }
       const msg = rankMsg || recMsg;
@@ -1271,11 +1557,13 @@ const MISSIONS = [
   { id: 'star1000', name: 'ほしの王さま',   desc: '星を合計 1000 個とる' },
   { id: 'boss1',    name: 'はじめての勝利', desc: 'ボスをたおす' },
   { id: 'boss3',    name: 'ボスハンター',   desc: '1 回でボスを 3 体たおす' },
-  { id: 'clear',    name: 'ぜんぶクリア',   desc: 'かざんのボスまでたおす' },
+  { id: 'clear',    name: 'ぜんぶクリア',   desc: '最後のボスまでたおす' },
   { id: 'smash5',   name: 'こわしや',       desc: 'にじだまで 1 回に 5 個こわす' },
   { id: 'heart',    name: 'たすかった！',   desc: 'ハートに守ってもらう' },
   { id: 'items',    name: 'アイテムはかせ', desc: 'アイテムを全種類とる' },
-  { id: 'allch',    name: 'みんななかよし', desc: 'ひみつキャラもふくめて全員であそぶ' }
+  { id: 'allch',    name: 'みんななかよし', desc: 'ひみつキャラもふくめて全員であそぶ' },
+  { id: 'ta500',    name: 'タイムアタッカー', desc: 'タイムアタックで 500 点とる' },
+  { id: 'zukan',    name: 'ずかんはかせ',   desc: '図鑑をぜんぶうめる' }
 ];
 const SCORE_MISSIONS = [[100, 's100'], [500, 's500'], [1000, 's1000'], [2000, 's2000']];
 const loadSet = k => { try { return new Set(JSON.parse(load(k) || '[]')); } catch (e) { return new Set(); } };
@@ -1313,14 +1601,15 @@ let curHat = HATS.some(h => h.id === load('mochiHat')) && ownHats.has(load('moch
 let wallet = load('mochiWallet') !== null ? Math.max(0, +load('mochiWallet') || 0) : totalStars;
 const hatsEl = document.getElementById('hats');
 function renderHats() {
-  document.getElementById('wallet').textContent = wallet; document.getElementById('wallet2').textContent = wallet;
-  hatsEl.innerHTML = HATS.map(h => {
+  for (const id of ['wallet', 'wallet2', 'wallet3']) document.getElementById(id).textContent = wallet;
+  const list = HATS.filter(h => !h.ev || h.ev === EV || ownHats.has(h.id));
+  hatsEl.innerHTML = list.map(h => {
     const own = ownHats.has(h.id), on = h.id === curHat, need = h.price - wallet;
-    const sub = on ? 'つけてる' : own ? 'タップでつける' : need > 0 ? `★${h.price}（あと ${need} 個）` : `★${h.price} で買う`;
+    const sub = (h.ev && !own ? '期間限定・' : '') + (on ? 'つけてる' : own ? 'タップでつける' : need > 0 ? `★${h.price}（あと ${need} 個）` : `★${h.price} で買う`);
     return `<button type="button" class="hat" id="hat-${h.id}" aria-pressed="${on}" ${!own && need > 0 ? 'disabled' : ''}><canvas width="104" height="104"></canvas><span>${h.name}<small>${sub}</small></span></button>`;
   }).join('');
   hatsEl.querySelectorAll('button').forEach((b, i) => {
-    const h = HATS[i], pc = b.querySelector('canvas'), old = cx;
+    const h = list[i], pc = b.querySelector('canvas'), old = cx;
     cx = pc.getContext('2d'); cx.setTransform(2, 0, 0, 2, 0, 0); cx.translate(26, 34);
     const r = CHARS[ci].r * .7; dressed(CHARS[ci], r, r, r, false, false, h.id);
     cx = old;
@@ -1331,6 +1620,34 @@ function renderHats() {
         toast(`「${h.name}」を手に入れた！`); chime(); track('hat-' + h.id, `きせかえ「${h.name}」を買った回数`);
       }
       curHat = h.id; save('mochiHat', h.id); renderHats(); renderChars();
+    });
+  });
+  renderPets();
+}
+
+// ---- おとも ----
+const ownPets = loadSet('mochiPets'); ownPets.add('none');
+let curPet = PETS.some(p => p.id === load('mochiPet')) && ownPets.has(load('mochiPet')) ? load('mochiPet') : 'none';
+const petsEl = document.getElementById('pets');
+function renderPets() {
+  petsEl.innerHTML = PETS.map(p => {
+    const own = ownPets.has(p.id), on = p.id === curPet, need = p.price - wallet;
+    const sub = (on ? 'いっしょに走る' : own ? 'タップでつれていく' : need > 0 ? `★${p.price}（あと ${need} 個）` : `★${p.price} で買う`) + (p.price ? `。${p.desc}` : '');
+    return `<button type="button" class="hat" id="pet-${p.id}" aria-pressed="${on}" ${!own && need > 0 ? 'disabled' : ''}><canvas width="104" height="104"></canvas><span>${p.name}<small>${sub}</small></span></button>`;
+  }).join('');
+  petsEl.querySelectorAll('button').forEach((b, i) => {
+    const p = PETS[i], old = cx;
+    cx = b.querySelector('canvas').getContext('2d'); cx.setTransform(2, 0, 0, 2, 0, 0);
+    if (p.id === 'none') { cx.strokeStyle = 'rgba(134,85,63,.55)'; cx.lineWidth = 3; cx.beginPath(); cx.arc(26, 26, 13, 0, Math.PI * 2); cx.moveTo(17, 35); cx.lineTo(35, 17); cx.stroke(); }
+    else drawPet(p.id, 25, 29, 1.6);
+    cx = old;
+    b.addEventListener('click', () => {
+      if (!ownPets.has(p.id)) {
+        if (wallet < p.price) return;
+        wallet -= p.price; ownPets.add(p.id); save('mochiWallet', wallet); save('mochiPets', JSON.stringify([...ownPets]));
+        toast(`おとも「${p.name}」がなかまになった！`); chime(); track('pet-' + p.id, `おとも「${p.name}」を買った回数`);
+      }
+      curPet = p.id; save('mochiPet', p.id); renderHats();
     });
   });
 }
@@ -1345,19 +1662,31 @@ const DAILY = [
   { t: '1回で 40 回ジャンプする',  ok: () => runJumps >= 40 },
   { t: '1回で 500 点とる',         ok: () => score >= 500 }
 ];
+// イベント中は限定のお題になって、もらえる星が 2 倍
+const EV_DAILY = {
+  xmas: [
+    { t: 'クリスマス限定：1回で星を 25 個とる', ok: () => stars >= 25 },
+    { t: 'クリスマス限定：1回で 400 点とる',    ok: () => score >= 400 },
+    { t: 'クリスマス限定：ボスを 1 体たおす',   ok: () => runBoss >= 1 }],
+  newyear: [
+    { t: 'お正月限定：1回で星を 25 個とる',        ok: () => stars >= 25 },
+    { t: 'お正月限定：1回で 400 点とる',           ok: () => score >= 400 },
+    { t: 'お正月限定：1回でアイテムを 3 個とる',   ok: () => runItems >= 3 }]
+};
+const reward = () => DAILY_REWARD * (EV ? 2 : 1);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const daily = () => { const d = new Date(); return DAILY[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % DAILY.length]; };
+const daily = () => { const d = new Date(), L = EV ? EV_DAILY[EV] : DAILY; return L[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % L.length]; };
 let dailyDone = load('mochiDaily') === today();
 function renderDaily() {
   const d = daily();
-  document.getElementById('daily').innerHTML = dailyDone ? `クリアずみ！また明日のお題をお楽しみに（${d.t}）` : `${d.t}　<b>★+${DAILY_REWARD}</b>`;
-  document.getElementById('dailyPad').textContent = dailyDone ? '今日のお題：クリアずみ！' : `今日のお題：${d.t}（★+${DAILY_REWARD}）`;
+  document.getElementById('daily').innerHTML = dailyDone ? `クリアずみ！また明日のお題をお楽しみに（${d.t}）` : `${d.t}　<b>★+${reward()}</b>`;
+  document.getElementById('dailyPad').textContent = dailyDone ? '今日のお題：クリアずみ！' : `今日のお題：${d.t}（★+${reward()}）`;
 }
 function checkDaily() {
   if (dailyDone || st !== 'play' || !daily().ok()) return;
   dailyDone = true; save('mochiDaily', today());
-  wallet += DAILY_REWARD; save('mochiWallet', wallet);
-  toast(`今日のお題クリア！ ★+${DAILY_REWARD}`); chime(); track('daily', '今日のお題をクリアした回数');
+  wallet += reward(); save('mochiWallet', wallet);
+  toast(`今日のお題クリア！ ★+${reward()}`); chime(); track('daily', '今日のお題をクリアした回数');
   renderDaily(); renderHats();
 }
 
@@ -1368,7 +1697,7 @@ try { recs = JSON.parse(load('mochiRecs') || '[]').filter(r => r && Number(r.s) 
 function addRec() {
   recNew = -1; recMsg = '';
   if (score <= 0) return;
-  const r = { s: score, st: stars, c: CHARS[ci].id, g: stg + 1, d: Date.now() };
+  const r = { s: score, st: stars, c: CHARS[ci].id, g: stg + 1, d: Date.now(), df: DIFFS[di].id, m: MODES[mi].id };
   recs.push(r); recs.sort((a, b) => b.s - a.s); recs = recs.slice(0, 5);
   recNew = recs.indexOf(r);
   if (recNew >= 0) { recMsg = `じぶんの記録 ${recNew + 1} 位！`; save('mochiRecs', JSON.stringify(recs)); }
@@ -1377,25 +1706,128 @@ function addRec() {
 function renderRecs() {
   if (!recs.length) { recsEl.innerHTML = '<li class="none">まだ記録がありません。1 回あそぶとここにのります。</li>'; return; }
   recsEl.innerHTML = recs.map((r, i) => {
-    const d = new Date(Number(r.d) || 0), c = CHARS.find(x => x.id === r.c);
-    return `<li class="${i === recNew ? 'new' : ''}"><span class="n">${i + 1}</span><span><b>${c ? c.name : 'もち'}</b><small>ステージ ${Number(r.g) || 1} まで・ほし ${Number(r.st) || 0}・${d.getMonth() + 1}/${d.getDate()}</small></span><span class="pt">${Number(r.s) || 0}</span></li>`;
+    const d = new Date(Number(r.d) || 0), c = CHARS.find(x => x.id === r.c), df = DIFFS.find(x => x.id === r.df), md = MODES.find(x => x.id === r.m);
+    const extra = (df && df.id !== 'normal' ? '・' + df.name : '') + (md && md.id !== 'normal' ? '・' + md.name : '');
+    return `<li class="${i === recNew ? 'new' : ''}"><span class="n">${i + 1}</span><span><b>${c ? c.name : 'もち'}</b><small>ステージ ${Number(r.g) || 1} まで・ほし ${Number(r.st) || 0}${extra}・${d.getMonth() + 1}/${d.getDate()}</small></span><span class="pt">${Number(r.s) || 0}</span></li>`;
   }).join('');
 }
 
 // ---- シェア ----
 const SHARE_URL = '';
+// シェア用の画像（1080 x 1080）
+function makeCard() {
+  const c = document.createElement('canvas'); c.width = c.height = 1080;
+  const old = cx, over = st === 'over' && score > 0, sc = over ? score : best;
+  const si = over ? stg : reached, S = STAGES[si], C = S.c, ch = CHARS[ci], f = '"M PLUS Rounded 1c", system-ui, sans-serif';
+  cx = c.getContext('2d'); cx.setTransform(1.5, 0, 0, 1.5, 0, 0);
+  try {
+    const g = cx.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, C.s0); g.addColorStop(1, C.s1); cx.fillStyle = g; cx.fillRect(0, 0, 720, 720);
+    cx.globalAlpha = .5; for (let i = 0; i < 30; i++) circle(hash(i) * 720, hash(i + 7) * 420, 2 + hash(i + 3) * 3, '#ffffff'); cx.globalAlpha = 1;
+    cx.fillStyle = C.mid; cx.beginPath(); cx.moveTo(0, 720); for (let x = 0; x <= 720; x += 20) cx.lineTo(x, 560 - Math.sin(x * .012 + 1) * 30); cx.lineTo(720, 720); cx.fill();
+    cx.fillStyle = C.dirt; cx.fillRect(0, 620, 720, 100); cx.fillStyle = C.grass; cx.fillRect(0, 620, 720, 16);
+    cx.textAlign = 'center'; cx.lineJoin = 'round'; cx.font = `800 72px ${f}`;
+    cx.strokeStyle = '#3b2216'; cx.lineWidth = 12; cx.strokeText('もちジャンプ', 360, 112); cx.fillStyle = '#ffffff'; cx.fillText('もちジャンプ', 360, 112);
+    cx.globalAlpha = .25; ell(200, 624, 90, 12, '#000'); cx.globalAlpha = 1;
+    cx.save(); cx.translate(200, 528); const k = 92 / ch.r; cx.scale(k, k); dressed(ch, ch.r, ch.r, ch.r, false, false, curHat); cx.restore();
+    if (curPet !== 'none') drawPet(curPet, 66, curPet === 'fairy' ? 420 : 596, 2.4);
+    cx.fillStyle = 'rgba(255,255,255,.94)'; cx.beginPath(); cx.roundRect(360, 196, 330, 330, 30); cx.fill();
+    cx.strokeStyle = '#3b2216'; cx.lineWidth = 5; cx.stroke();
+    cx.fillStyle = '#86553f'; cx.font = `800 30px ${f}`; cx.fillText(over ? 'スコア' : 'ベスト', 525, 254);
+    cx.fillStyle = '#ff5a36'; cx.font = `800 ${sc >= 100000 ? 64 : 88}px ${f}`; cx.fillText(String(sc), 525, 346);
+    cx.fillStyle = '#3b2216'; cx.font = `800 22px ${f}`; cx.fillText(`ステージ ${si + 1}「${S.name}」`, 525, 402);
+    cx.font = `500 21px ${f}`; cx.fillText(over ? `ほし ${stars} 個・${ch.name}` : ch.name, 525, 442);
+    cx.fillText(`${DF().name}・${MODES[mi].name}`, 525, 478);
+    const msg = sc > 0 ? 'これをこえられる？' : 'いっしょにあそぼう！';
+    cx.font = `800 34px ${f}`; cx.strokeStyle = '#3b2216'; cx.lineWidth = 8; cx.strokeText(msg, 360, 688); cx.fillStyle = '#ffffff'; cx.fillText(msg, 360, 688);
+  } finally { cx = old; }
+  return c;
+}
+// その場で画像ファイルにする（待ち時間なし。スマホの共有画面を出せるように）
+function cardFile() {
+  const bin = atob(makeCard().toDataURL('image/png').split(',')[1]), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new File([u8], 'mochi-jump.png', { type: 'image/png' });
+}
+function saveCard() {
+  try {
+    const a = document.createElement('a'); a.href = makeCard().toDataURL('image/png'); a.download = 'mochi-jump.png';
+    document.body.append(a); a.click(); a.remove(); toast('記録の画像をつくりました');
+  } catch (e) { toast('この画面では画像を保存できませんでした'); }
+}
+document.getElementById('saveimg').addEventListener('click', saveCard);
 async function share() {
   if (st === 'play') paused = true;
   track('share', 'シェアボタンが押された回数');
   const sc = st === 'over' && score > 0 ? score : best;
   const text = sc > 0 ? `もちジャンプで ${sc} 点とったよ！これをこえられる？` : 'もちジャンプであそんでるよ！';
   const data = SHARE_URL ? { title: 'もちジャンプ', text, url: SHARE_URL } : { title: 'もちジャンプ', text };
-  try { if (navigator.share) { await navigator.share(data); return; } }
+  let file = null;
+  try { file = cardFile(); } catch (e) {}
+  try {
+    if (file && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'もちジャンプ', text: SHARE_URL ? `${text}\n${SHARE_URL}` : text }); return; }
+    if (navigator.share) { await navigator.share(data); return; }
+  }
   catch (e) { if (e && e.name === 'AbortError') return; }
   try { await navigator.clipboard.writeText(SHARE_URL ? `${text}\n${SHARE_URL}` : text); toast('シェア用の文をコピーしました。好きなところにはりつけてね'); }
   catch (e) { toast('この画面ではシェアできませんでした'); }
 }
 for (const id of ['share', 'share2']) document.getElementById(id).addEventListener('click', share);
+
+// ---- 図鑑 ----
+const FLY_NAME = { bee: 'ハチ', bat: 'コウモリ', bird: 'ゆきどり', ufo: 'ミニUFO', fire: 'ひのたま', cloud: 'かみなりぐも' };
+const ZUKAN = [
+  ...[['burr', 'いがぐり', 0], ['rock', 'いわ', 0], ['post', 'とげのくい', 0], ['shroom', 'どくキノコ', 1], ['log', 'まるた', 1], ['snowman', 'ゆきだるま', 2],
+      ['ice', 'こおりのとげ', 2], ['crystal', 'クリスタル', 3], ['lava', 'ようがん', 4], ['tower', 'ちいさなとう', 5], ['block', 'おしろのブロック', 5]]
+    .map(([k, name, s]) => ({ id: 'o:' + k, name, s, at: STAGES.filter(S => S.ground.includes(k)).map(S => S.name).join('、') })),
+  ...STAGES.map((S, s) => ({ id: 'f:' + S.fly, name: FLY_NAME[S.fly], s, at: `${S.name}の空` })),
+  ...BOSSES.map((B, i) => ({ id: 'b:' + B.id, name: B.name, s: i, at: `ステージ ${i + 1} のボス` })),
+  ...ITEMS.map(d => ({ id: 'i:' + d.id, name: d.name, s: 0, at: 'アイテム' }))
+];
+const zk = loadSet('mochiZukan');
+let zkDirty = false;
+function reg(id) {
+  if (zk.has(id)) return;
+  zk.add(id); zkDirty = true; save('mochiZukan', JSON.stringify([...zk]));
+  if (ZUKAN.every(z => zk.has(z.id))) award('zukan');
+}
+// 前の版から遊んでいる人: たどり着いたステージまでの敵と、たおしたボスと、取ったアイテムをのせておく
+function seedZukan() {
+  for (let i = 0; i <= reached; i++) { for (const k of STAGES[i].ground) zk.add('o:' + k); zk.add('f:' + STAGES[i].fly); if (i < reached) zk.add('b:' + BOSSES[i].id); }
+  for (const k of itemSeen) zk.add('i:' + k);
+  save('mochiZukan', JSON.stringify([...zk]));
+}
+function zkIcon(z) {
+  const [kind, k] = z.id.split(':');
+  if (kind === 'o') { const [w, h] = SIZE[k], sc = Math.min(1, 84 / (w + 16), 62 / (h + 14)); cx.translate(50, 70); cx.scale(sc, sc); cx.translate(0, -GY); drawObs({ k, x: -w / 2, y: GY - h, w, h }, STAGES[z.s]); }
+  else if (kind === 'f') { cx.translate(50, 42); cx.scale(1.3, 1.3); drawFly({ f: k, x: -17, y: -13, w: 34, h: 26, ph: -t * 5 }); }
+  else if (kind === 'b') { cx.translate(50, 48); cx.scale(.32, .32); drawBoss({ i: z.s, x: 0, y: 0, toss: 0, hit: 0, dying: 0 }); }
+  else itemIcon(k, 50, 40, 20);
+}
+function renderZukan() {
+  zkDirty = false;
+  const el = document.getElementById('zukan');
+  el.innerHTML = ZUKAN.map(z => { const ok = zk.has(z.id); return `<div class="${ok ? '' : 'no'}"><canvas width="200" height="160"></canvas><b>${ok ? z.name : '？？？'}</b><small>${ok ? z.at : 'まだ出会っていない'}</small></div>`; }).join('');
+  el.querySelectorAll('canvas').forEach((pc, i) => {
+    const z = ZUKAN[i], old = cx;
+    cx = pc.getContext('2d'); cx.setTransform(2, 0, 0, 2, 0, 0);
+    try { zkIcon(z); } catch (e) {}
+    if (!zk.has(z.id)) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-atop'; cx.fillStyle = '#8a7c96'; cx.fillRect(0, 0, 200, 160); cx.globalCompositeOperation = 'source-over'; }
+    cx.globalAlpha = 1; cx = old;
+  });
+  document.getElementById('zk-n').textContent = `${ZUKAN.filter(z => zk.has(z.id)).length} / ${ZUKAN.length} 発見`;
+}
+
+// ---- むずかしさ・モード・練習 ----
+const diffsEl = document.getElementById('diffs'), modesEl = document.getElementById('modes');
+function renderOpts() {
+  const mk = (el, list, cur, pre, choose) => {
+    el.innerHTML = list.map((d, i) => `<button type="button" class="st" id="${pre}-${d.id}" aria-pressed="${i === cur}"><span>${d.name}<small>${d.desc}</small></span></button>`).join('');
+    el.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => { choose(i); renderOpts(); toTitle(); }));
+  };
+  mk(diffsEl, DIFFS, di, 'df', i => { di = i; save('mochiDiff', DIFFS[i].id); });
+  mk(modesEl, MODES, mi, 'md', i => { mi = i; save('mochiMode', MODES[i].id); });
+}
+document.getElementById('tutBtn').addEventListener('click', () => { wantTut = true; mi = 0; save('mochiMode', 'normal'); renderOpts(); toTitle(); toast('次のゲームは練習から始まります'); });
 
 // ---- えらぶ画面 ----
 const charsEl = document.getElementById('chars'), stagesEl = document.getElementById('stages');
@@ -1545,8 +1977,18 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && st 
 if (matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600) enterPlay(false);
 // ---- アップデート情報 ----
 // 更新したら VERSION を上げて、NEWS の先頭に書き足す。前と違う版を開いた人に一度だけ表示される。
-const VERSION = '1.3';
+const VERSION = '1.4';
 const NEWS = [
+  { v: '1.4', d: '2026年12月17日', short: 'イベント、新ステージ、おとも、図鑑など', items: [
+    'クリスマスとお正月のイベント。期間限定のきせかえ「サンタぼうし」「かがみもち」と、星が 2 倍もらえる限定のお題があります。',
+    'むずかしさを「かんたん・ふつう・むずかしい」からえらべるようにしました。',
+    'はじめての人むけのジャンプの練習を追加。メニューからいつでも練習できます。',
+    '新ステージ 6「そらのおしろ」と、新ボス「てんくうドラゴン」が登場。',
+    'いっしょに走る「おとも」を追加。ひよこ、こねこ、ほしのようせいの 3 種類です。',
+    'ベスト記録のときの自分（ゴースト）といっしょに走れるようにしました。ベストの地点には旗が立ちます。',
+    '新モード「タイムアタック」と「ボスラッシュ」を追加。',
+    'シェアすると記録の画像がつくようにしました。',
+    '出会った敵やボスがのる「図鑑」を追加。'] },
   { v: '1.3', d: '2026年12月17日', short: 'きせかえ、今日のお題', items: [
     '集めた星で買える「きせかえ」を追加。リボン、おはな、ねこみみ、パーティぼうし、おうかんの 5 つ。どのキャラにもつけられます。',
     '毎日かわる「今日のお題」を追加。クリアすると星が 30 個もらえます。',
@@ -1571,7 +2013,7 @@ function openNews() {
 news.addEventListener('close', () => save('mochiSeen', VERSION));
 document.getElementById('news-ok').addEventListener('click', () => { news.open && news.close?.(); news.removeAttribute('open'); save('mochiSeen', VERSION); });
 const verBtn = document.getElementById('ver'); verBtn.textContent = `ver ${VERSION} アップデート情報`; verBtn.addEventListener('click', openNews);
-document.getElementById('padver').textContent = `ver ${VERSION}（きせかえ・アップデート情報はメニューから）`;
+document.getElementById('padver').textContent = `ver ${VERSION}（むずかしさ・モード・きせかえはメニューから）`;
 
 addEventListener('keydown', e => {
   if (news.open) return;
@@ -1590,7 +2032,7 @@ sndBtn.addEventListener('click', toggleSnd); snd2.addEventListener('click', togg
 let last = 0;
 function loop(now) {
   const dt = Math.min(.033, (now - last) / 1000 || 0); last = now;
-  if (!paused) update(dt); draw(); setMusic(wantMusic()); requestAnimationFrame(loop);
+  if (!paused && !(tut && tut.hold && st === 'play')) update(dt); draw(); setMusic(wantMusic()); requestAnimationFrame(loop);
 }
 function start(d) {
   if (d) {
@@ -1599,7 +2041,7 @@ function start(d) {
     if (d.ci >= 0 && d.ci < CHARS.length) ci = d.ci;
     if (d.s0 >= 0 && d.s0 <= reached) s0 = d.s0;
   }
-  checkUnlocks(true); renderChars(); renderStages(); renderItems(); renderMissions(); renderRecs(); renderHats(); renderDaily(); fit(); reset(); requestAnimationFrame(loop);
+  seedZukan(); checkUnlocks(true); renderChars(); renderStages(); renderOpts(); renderItems(); renderMissions(); renderRecs(); renderHats(); renderDaily(); renderZukan(); fit(); reset(); requestAnimationFrame(loop);
   if (load('mochiSeen') !== VERSION) openNews();
   initRank();
 }
