@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>もちジャンプ</title>
-<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげの4キャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざんの5ステージを走りながら障害物をよけて星を集める。進むとステージが切り替わり、たどり着いたステージから始められる。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
+<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげの4キャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざんの5ステージを走りながら障害物をよけて星を集める。進むとステージが切り替わり、たどり着いたステージから始められ、みんなのランキングで自己ベストを競える。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
@@ -40,6 +40,23 @@ h2{font-size:20px;margin:0 0 10px}
 .ch small,.st small{display:block;font-weight:500;font-size:13px;opacity:.85}
 [aria-pressed=true]{border-color:var(--acc);box-shadow:0 4px 0 var(--acc);outline:3px solid var(--acc)}
 .st{text-align:start;padding:10px 14px;min-height:64px}
+.rank{margin-top:30px;background:var(--card);border:3px solid var(--edge);border-radius:20px;padding:16px clamp(14px,3vw,24px)}
+.rk-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.rk-top h2{margin:0}
+.rk{list-style:none;margin:8px 0 0;padding:0}
+.rk li{display:grid;grid-template-columns:34px 36px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 6px;border-top:2px dashed color-mix(in srgb,var(--edge) 18%,transparent)}
+.rk li:first-child{border-top:0}
+.rk .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--bg)}
+.rk li:nth-child(1) .n{background:#ffcf3a;color:#3b2216}
+.rk li:nth-child(2) .n{background:#d3dae6;color:#3b2216}
+.rk li:nth-child(3) .n{background:#eaa56c;color:#3b2216}
+.rk img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.rk .who{font-weight:800;overflow-wrap:anywhere}
+.rk .who small{display:block;font-weight:500;font-size:13px;color:var(--sub)}
+.rk .pt{font-weight:800;font-size:20px;color:var(--acc);font-variant-numeric:tabular-nums}
+.rk li.me{background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:12px}
+.rk-st,.rk-note{color:var(--sub);margin:8px 0 0;font-size:14px}
+.rk-st:empty,#rk-me:empty{display:none}
 .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px}
 .how div{background:var(--card);border-radius:16px;padding:14px 18px}
 .how h3{font-size:17px;margin:0 0 4px}
@@ -66,6 +83,13 @@ h2{font-size:20px;margin:0 0 10px}
     <button id="jump" type="button">ジャンプ</button>
     <button id="snd" type="button" aria-pressed="false">音 オン</button>
   </div>
+
+  <section class="rank" aria-labelledby="rk-h">
+    <div class="rk-top"><h2 id="rk-h">みんなのランキング</h2><span id="rk-me" class="pill"></span></div>
+    <p id="rk-st" class="rk-st">ランキングを読みこみ中</p>
+    <ol id="rk" class="rk"></ol>
+    <p class="rk-note">自己ベストを超えたときだけ記録が送られます。記録は、このページを開ける人全員に名前つきで表示されます。</p>
+  </section>
 
   <fieldset id="pick">
     <p class="note">プレイ中はえらべません。ゲームオーバーのあとに変えられます。</p>
@@ -218,6 +242,7 @@ function die() {
   puff(P.x, P.y, 18, '#ffd0dc');
   beep(300, .4, 'sawtooth', 60, .1);
   if (score > best) { best = score; save('mochiBest', best); }
+  rankMsg = ''; submit(score, stars, stg, CHARS[ci].id);
 }
 
 function nextStage(si) {
@@ -580,7 +605,8 @@ function draw() {
       cx.font = `800 44px ${f}`; cx.fillText('ざんねん！', W / 2, H * .28);
       cx.font = `800 26px ${f}`; cx.fillText(`スコア ${score}　ほし ${stars}`, W / 2, H * .28 + 44);
       if (score >= best && score > 0) { cx.fillStyle = S.dark ? '#ffd23f' : '#ff5a36'; cx.fillText('ベスト更新！', W / 2, H * .28 + 80); cx.fillStyle = C.text; }
-      if (t - overAt > .5) { cx.font = `500 18px ${f}`; cx.fillText('タップでもう一回', W / 2, H * .28 + 114); }
+      if (rankMsg) { cx.font = `800 18px ${f}`; cx.fillText(rankMsg, W / 2, H * .28 + 108); }
+      if (t - overAt > .5) { cx.font = `500 18px ${f}`; cx.fillText('タップでもう一回', W / 2, H * .28 + (rankMsg ? 140 : 114)); }
     }
   }
 }
@@ -607,6 +633,84 @@ function renderStages() {
   stagesEl.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => { s0 = i; save('mochiStart', i); renderStages(); toTitle(); }));
 }
 
+// ---- みんなのランキング ----
+// 1 人 1 件（scores/<その人の id>）。自己ベストを超えたときだけ書きこむ。
+const rkEl = document.getElementById('rk'), rkSt = document.getElementById('rk-st'), rkMe = document.getElementById('rk-me');
+let rdb = null, ruser = null, myId = null, myBest = 0, canPost = false, rows = [], loaded = false, renderN = 0, posting = false, rankMsg = '';
+const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(v) || 0)));
+const clean = d => ({ score: int(d?.score, 0, 1e7), stars: int(d?.stars, 0, 1e6), stage: int(d?.stage, 1, STAGES.length), ch: (CHARS.find(c => c.id === d?.char) || {}).name || '' });
+
+function status() {
+  if (!loaded) return;
+  const msg = [];
+  if (!rows.length) msg.push('まだ記録がありません。1 位をねらおう！');
+  if (!canPost) msg.push('いまの権限では記録を送れません。見ることはできます。');
+  rkSt.textContent = msg.join(' ');
+}
+function showMe() { rkMe.textContent = myBest ? `あなたの記録 ${myBest}` : ''; }
+
+async function render() {
+  const n = ++renderN;
+  let ps = {};
+  if (ruser && rows.length) { try { ps = (await ruser.profiles(rows.map(r => r.id))) || {}; } catch (e) {} }
+  if (n !== renderN) return;
+  rkEl.replaceChildren(...rows.map((r, i) => {
+    const li = document.createElement('li'), p = ps[r.id] || {}, mine = r.id === myId;
+    if (mine) li.className = 'me';
+    const num = document.createElement('span'); num.className = 'n'; num.textContent = i + 1;
+    const img = document.createElement('img'); img.alt = '';
+    if (typeof p.avatarUrl === 'string' && /^(https:|data:image\/|\/)/.test(p.avatarUrl)) img.src = p.avatarUrl; else img.style.background = 'var(--bg)';
+    const who = document.createElement('span'); who.className = 'who';
+    who.textContent = (p.name || 'だれか') + (mine ? '（あなた）' : '');
+    const sm = document.createElement('small');
+    sm.textContent = `${r.ch ? r.ch + '・' : ''}ステージ ${r.stage}・ほし ${r.stars}`;
+    who.append(sm);
+    const pt = document.createElement('span'); pt.className = 'pt'; pt.textContent = r.score;
+    li.append(num, img, who, pt);
+    return li;
+  }));
+  status();
+}
+
+async function initRank() {
+  const c = window.claude;
+  if (!c?.use) { rkSt.textContent = 'ランキングは claude.ai でこのページを開いたときに使えます。'; return; }
+  const timer = setTimeout(() => { if (!loaded) rkSt.textContent = 'ランキングにまだつながりません。少し待ってください。'; }, 10000);
+  [rdb, ruser] = await Promise.all([c.use('db'), c.use('user')]);
+  if (!rdb) { clearTimeout(timer); rkSt.textContent = 'ランキングを使うには claude.ai にサインインしてください。'; return; }
+  myId = ruser ? await ruser.id() : null;
+  const w = ruser ? await ruser.can('data.write') : null;
+  canPost = !!myId && w !== false;
+  rdb.collection('scores').orderBy('score', 'desc').limit(20).onSnapshot(snap => {
+    if (!snap.metadata.fromCache) { clearTimeout(timer); loaded = true; }
+    rows = snap.docs.map(d => ({ id: d.id, ...clean(d.data()) }));
+    const me = rows.find(r => r.id === myId);
+    if (me && me.score > myBest) { myBest = me.score; showMe(); }
+    if (snap.docs.length || loaded) { loaded = true; render(); }
+  }, () => { clearTimeout(timer); loaded = true; rkSt.textContent = 'ランキングを読みこめませんでした。ページを開きなおしてください。'; });
+  if (myId) { try { const s = await rdb.doc('scores/' + myId).get(); if (s.exists) { myBest = Math.max(myBest, clean(s.data()).score); showMe(); } } catch (e) {} }
+}
+
+async function submit(sc, stz, sg, ch) {
+  if (!rdb || !myId || !canPost || posting || sc <= 0) return;
+  posting = true;
+  try {
+    const ref = rdb.doc('scores/' + myId), s = await ref.get();
+    const prev = s.exists ? clean(s.data()).score : 0;
+    myBest = Math.max(myBest, prev);
+    if (sc > prev) {
+      await ref.set({ score: sc, stars: stz, stage: sg + 1, char: ch, at: new Date().toISOString() });
+      myBest = sc; showMe();
+      const rank = rows.findIndex(r => r.id === myId);
+      rankMsg = rank >= 0 ? `ランキング ${rank + 1} 位に記録！` : 'ランキングに記録しました';
+    }
+  } catch (e) {
+    if (e?.code === 'invalid_argument') { canPost = false; status(); }
+    else if (e?.code === 'quota_exceeded') rkSt.textContent = 'ランキングがいっぱいで記録できませんでした。';
+  }
+  posting = false;
+}
+
 // ---- 入力 ----
 stage.addEventListener('pointerdown', e => { e.preventDefault(); press(); });
 document.getElementById('jump').addEventListener('click', press);
@@ -631,6 +735,7 @@ function start(d) {
     if (d.s0 >= 0 && d.s0 <= reached) s0 = d.s0;
   }
   renderChars(); renderStages(); fit(); reset(); requestAnimationFrame(loop);
+  initRank();
 }
 window.claude?.hot?.snapshot?.(() => ({ best, reached, ci, s0 }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
