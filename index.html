@@ -73,6 +73,7 @@ body.play #pad{display:flex;flex:1;flex-direction:column;align-items:center;just
 body.play #pad b{font-size:clamp(24px,7vw,34px);color:var(--ink)}
 body.play #pad.hit{transform:scale(.98);background:color-mix(in srgb,var(--acc) 18%,var(--card))}
 body.play #pad .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+body.play #pad small{font-size:12px;opacity:.8;margin-top:6px}
 body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
 @media(max-width:430px){body.play #sgp{display:none}}
 @media(orientation:landscape) and (max-height:540px){
@@ -94,6 +95,18 @@ body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
 .how div{background:var(--card);border-radius:16px;padding:14px 18px}
 .how h3{font-size:17px;margin:0 0 4px}
 .how p{margin:0;color:var(--sub)}
+#ver{font-size:14px;min-height:40px;padding:0 14px;align-self:center}
+#news{width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:4px solid var(--edge);border-radius:22px;background:var(--card);color:var(--ink);padding:20px 22px;box-shadow:0 8px 0 var(--edge)}
+#news::backdrop{background:rgb(20 10 30/.6)}
+.news-tag{display:inline-block;margin:0;background:var(--acc);color:#fff;font-weight:800;border-radius:999px;padding:2px 12px;font-size:13px;letter-spacing:.08em}
+#news h2{font-size:24px;margin:8px 0 0}
+.news-v{margin:0 0 10px;color:var(--sub);font-weight:800}
+.news-v b{color:var(--acc);font-size:20px}
+#news ul{margin:0 0 16px;padding-left:1.3em}
+#news li{margin:6px 0;line-height:1.5}
+#news .old{font-size:14px;color:var(--sub);margin:-6px 0 16px}
+#news-ok{width:100%;background:var(--acc);color:#fff}
+@media(max-height:500px){#news{width:min(600px,calc(100vw - 32px));padding:12px 20px}#news h2{font-size:20px;margin:4px 0 0}.news-v{margin-bottom:4px}#news ul{margin-bottom:8px}#news li{margin:2px 0}#news .old{margin:-2px 0 10px}#news-ok{min-height:42px}}
 </style>
 </head>
 <body>
@@ -119,12 +132,14 @@ body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
       <button id="full" type="button">全画面であそぶ</button>
       <button id="bgm" type="button" aria-pressed="true">BGM オン</button>
       <button id="snd" type="button" aria-pressed="true">効果音 オン</button>
+      <button id="ver" type="button">アップデート情報</button>
     </div>
 
     <div id="pad" aria-hidden="true">
       <b>タップでジャンプ</b>
       <span>画面のどこをタップしてもOK。空中でもう一回で 2 段ジャンプ。</span>
       <span class="row"><button id="bgm2" type="button" aria-pressed="true">BGM オン</button><button id="snd2" type="button" aria-pressed="true">効果音 オン</button></span>
+      <small id="padver"></small>
     </div>
   </section>
 
@@ -153,6 +168,15 @@ body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
     <div><h3>空の敵はくぐる</h3><p>ハチやコウモリは空を飛んでいるので、ジャンプせずに下を通りぬけよう。星は 1 個 10 点。</p></div>
   </section>
 </main>
+
+<dialog id="news" aria-labelledby="news-h">
+  <p class="news-tag">NEW</p>
+  <h2 id="news-h">アップデート情報</h2>
+  <p class="news-v" id="news-v"></p>
+  <ul id="news-list"></ul>
+  <p class="old" id="news-old"></p>
+  <button id="news-ok" type="button">OK</button>
+</dialog>
 
 <script>
 {
@@ -1213,12 +1237,34 @@ function exitPlay() {
 }
 document.getElementById('full').addEventListener('click', () => enterPlay(true));
 // 全画面モードでは、すばやいタップをブラウザのスクロールや拡大にしない（ボタンはふつうに押せる）
-const hold = e => { if (isPlay() && !e.target.closest?.('button')) e.preventDefault(); };
+const hold = e => { if (isPlay() && !e.target.closest?.('button, dialog')) e.preventDefault(); };
 for (const ev of ['touchstart', 'touchmove', 'touchend', 'dblclick', 'gesturestart']) document.addEventListener(ev, hold, { passive: false });
 document.getElementById('menu').addEventListener('click', exitPlay);
 document.addEventListener('visibilitychange', () => { if (document.hidden && st === 'play') paused = true; });
 if (matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600) enterPlay(false);
+// ---- アップデート情報 ----
+// 更新したら VERSION を上げて、NEWS の先頭に書き足す。前と違う版を開いた人に一度だけ表示される。
+const VERSION = '1.1';
+const NEWS = [
+  { v: '1.1', d: '2026年12月16日', items: ['スマホの全画面モードで、2 回続けてタップしても画面が下にずれないようにしました。', 'アップデート情報が出るようにしました。「アップデート情報」ボタンでいつでも見られます（スマホは「メニュー」を押したあと）。'] },
+  { v: '1.0', items: ['もちジャンプを公開しました。'] },
+];
+const news = document.getElementById('news');
+function openNews() {
+  const [cur, ...old] = NEWS;
+  document.getElementById('news-v').innerHTML = `ver <b>${cur.v}</b>${cur.d ? `　${cur.d}` : ''}`;
+  document.getElementById('news-list').innerHTML = cur.items.map(x => `<li>${x}</li>`).join('');
+  document.getElementById('news-old').textContent = old.map(o => `ver ${o.v}：${o.items.join(' ')}`).join(' ／ ');
+  if (st === 'play') paused = true;
+  if (!news.open) { try { news.showModal(); } catch (e) { news.setAttribute('open', ''); } }
+}
+news.addEventListener('close', () => save('mochiSeen', VERSION));
+document.getElementById('news-ok').addEventListener('click', () => { news.open && news.close?.(); news.removeAttribute('open'); save('mochiSeen', VERSION); });
+const verBtn = document.getElementById('ver'); verBtn.textContent = `ver ${VERSION} アップデート情報`; verBtn.addEventListener('click', openNews);
+document.getElementById('padver').textContent = `ver ${VERSION}（アップデート情報はメニューから）`;
+
 addEventListener('keydown', e => {
+  if (news.open) return;
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     if (e.target.tagName === 'BUTTON' && e.code === 'Space') return;
     e.preventDefault(); if (!e.repeat) press();
@@ -1244,6 +1290,7 @@ function start(d) {
     if (d.s0 >= 0 && d.s0 <= reached) s0 = d.s0;
   }
   renderChars(); renderStages(); renderItems(); fit(); reset(); requestAnimationFrame(loop);
+  if (load('mochiSeen') !== VERSION) openNews();
   initRank();
 }
 window.claude?.hot?.snapshot?.(() => ({ best, reached, ci, s0 }));
