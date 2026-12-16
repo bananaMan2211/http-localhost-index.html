@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>もちジャンプ</title>
-<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげの4キャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざんの5ステージを走りながら障害物をよけて星を集める。進むとステージが切り替わり、たどり着いたステージから始められ、各ステージの最後にはボスが登場し、光るほしで反撃してたおす。みんなのランキングで自己ベストを競える。スマホでは画面いっぱいの全画面モードで、どこをタップしてもジャンプできる。にじだま（むてき）、じしゃく、はね、ハートのアイテムもある。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
+<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげの4キャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざんの5ステージを走りながら障害物をよけて星を集める。進むとステージが切り替わり、たどり着いたステージから始められ、各ステージの最後にはボスが登場し、光るほしで反撃してたおす。みんなのランキングで自己ベストを競える。ステージごとのBGMとボス戦の曲が流れる。スマホでは画面いっぱいの全画面モードで、どこをタップしてもジャンプできる。にじだま（むてき）、じしゃく、はね、ハートのアイテムもある。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
@@ -70,7 +70,8 @@ body.play #cv{aspect-ratio:7/5}
 body.play #pad{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:16px;border:3px dashed color-mix(in srgb,var(--edge) 35%,transparent);border-radius:22px;background:var(--card);color:var(--sub);transition:transform .08s,background .08s}
 body.play #pad b{font-size:clamp(24px,7vw,34px);color:var(--ink)}
 body.play #pad.hit{transform:scale(.98);background:color-mix(in srgb,var(--acc) 18%,var(--card))}
-body.play #snd2{margin-top:10px;min-height:44px;font-size:15px}
+body.play #pad .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+body.play #pad .row button{min-height:44px;padding:0 16px;font-size:15px}
 @media(max-width:430px){body.play #sgp{display:none}}
 @media(orientation:landscape) and (max-height:540px){
   body.play #play{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);gap:0}
@@ -114,13 +115,14 @@ body.play #snd2{margin-top:10px;min-height:44px;font-size:15px}
     <div class="bar">
       <button id="jump" type="button">ジャンプ</button>
       <button id="full" type="button">全画面であそぶ</button>
-      <button id="snd" type="button" aria-pressed="false">音 オン</button>
+      <button id="bgm" type="button" aria-pressed="true">BGM オン</button>
+      <button id="snd" type="button" aria-pressed="true">効果音 オン</button>
     </div>
 
     <div id="pad" aria-hidden="true">
       <b>タップでジャンプ</b>
       <span>画面のどこをタップしてもOK。空中でもう一回で 2 段ジャンプ。</span>
-      <button id="snd2" type="button">音 オン</button>
+      <span class="row"><button id="bgm2" type="button" aria-pressed="true">BGM オン</button><button id="snd2" type="button" aria-pressed="true">効果音 オン</button></span>
     </div>
   </section>
 
@@ -245,10 +247,98 @@ s0 = Math.min(reached, +load('mochiStart') || 0);
 
 // ---- 音 ----
 let ac = null;
+function audio() {
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+  } catch (e) {}
+  return ac;
+}
+
+// ===== BGM（このゲームのために作った曲。1 マス = 8 分音符、- はのばす、. は休み）=====
+const TUNES = {
+  hills: { bpm: 140, wave: 'square', drums: 1,
+    lead: 'E5 - G5 E5 C5 - D5 E5 | D5 - B4 - G4 - . . | C5 - E5 A5 G5 - E5 C5 | D5 - F5 E5 D5 - . .',
+    bass: 'C3 . C4 . C3 . C4 . | G2 . G3 . G2 . G3 . | A2 . A3 . A2 . A3 . | F2 . F3 . F2 . F3 .' },
+  forest: { bpm: 116, wave: 'triangle', drums: 1,
+    lead: 'D5 - - F5 A5 - G5 F5 | F5 - D5 - Bb4 - . . | C5 - F5 - A5 - G5 F5 | E5 - - - C5 - . .',
+    bass: 'D3 . A3 . D3 . A3 . | Bb2 . F3 . Bb2 . F3 . | F2 . C3 . F2 . C3 . | C3 . G3 . C3 . G3 .' },
+  snow: { bpm: 132, wave: 'sine', drums: 1,
+    lead: 'B5 . D6 . G5 . B5 . | A5 . G5 . E5 - . . | E5 . G5 . C6 . B5 A5 | A5 - - . D6 - . .',
+    bass: 'G2 . D3 . G2 . D3 . | E2 . B2 . E2 . B2 . | C3 . G3 . C3 . G3 . | D3 . A3 . D3 . F#3 .' },
+  night: { bpm: 108, wave: 'triangle', drums: 0,
+    lead: 'A4 C5 E5 A5 E5 C5 A4 C5 | F4 A4 C5 F5 C5 A4 F4 A4 | C5 E5 G5 C6 G5 E5 C5 E5 | E5 G#5 B5 E6 B5 G#5 E5 B4',
+    bass: 'A2 - - - A2 - - - | F2 - - - F2 - - - | C3 - - - C3 - - - | E2 - - - E2 - - -' },
+  volcano: { bpm: 156, wave: 'square', drums: 2,
+    lead: 'D5 . D5 F5 . D5 A5 . | G5 F5 E5 F5 D5 - . . | D5 . D5 F5 . D5 Bb5 . | A5 G5 F5 E5 C#5 - . .',
+    bass: 'D2 D3 D2 D3 D2 D3 D2 D3 | D2 D3 D2 D3 D2 D3 D2 D3 | Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 Bb1 Bb2 | A1 A2 A1 A2 A1 A2 C#2 E2' },
+  boss: { bpm: 168, wave: 'square', drums: 2,
+    lead: 'E5 . . E5 G5 . F#5 . | E5 . . B4 D5 - C5 B4 | E5 . . E5 G5 . A5 . | B5 - A5 G5 F#5 - D#5 -',
+    bass: 'E2 E3 E2 E3 E2 E3 E2 E3 | C2 C3 C2 C3 C2 C3 C2 C3 | A1 A2 A1 A2 A1 A2 A1 A2 | B1 B2 B1 B2 B1 B2 B1 B2' }
+};
+const STAGE_TUNE = ['hills', 'forest', 'snow', 'night', 'volcano'];
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const parse = str => str.replace(/\|/g, ' ').trim().split(/\s+/).map(tk => {
+  const m = /^([A-G])(#|b)?(\d)$/.exec(tk);
+  return m ? 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) : tk;
+});
+for (const k in TUNES) { TUNES[k].L = parse(TUNES[k].lead); TUNES[k].B = parse(TUNES[k].bass); }
+const hz = n => 440 * 2 ** ((n - 69) / 12);
+
+let musicOn = true, mus = { key: null, step: 0, next: 0, timer: 0 }, noise = null;
+try { musicOn = localStorage.getItem('mochiBgm') !== '0'; } catch (e) {}
+
+function tone(n, at, dur, type, vol) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = hz(n);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .01);
+  g.gain.setValueAtTime(vol * .7, at + Math.min(.08, dur * .5)); g.gain.linearRampToValueAtTime(0, at + dur);
+  o.connect(g).connect(ac.destination); o.start(at); o.stop(at + dur + .02);
+}
+function drum(kind, at) {
+  if (kind === 'kick') {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.frequency.setValueAtTime(150, at); o.frequency.exponentialRampToValueAtTime(45, at + .12);
+    g.gain.setValueAtTime(.09, at); g.gain.exponentialRampToValueAtTime(.001, at + .15);
+    o.connect(g).connect(ac.destination); o.start(at); o.stop(at + .16); return;
+  }
+  if (!noise) { noise = ac.createBuffer(1, ac.sampleRate * .2, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const src = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter(), len = kind === 'snare' ? .12 : .04;
+  f.type = 'highpass'; f.frequency.value = kind === 'snare' ? 1200 : 6000;
+  g.gain.setValueAtTime(kind === 'snare' ? .05 : .025, at); g.gain.exponentialRampToValueAtTime(.001, at + len);
+  src.buffer = noise; src.connect(f).connect(g).connect(ac.destination); src.start(at); src.stop(at + len);
+}
+function sustain(arr, i) { let n = 1; while (arr[(i + n) % arr.length] === '-' && n < arr.length) n++; return n; }
+function musicTick() {
+  const T = TUNES[mus.key]; if (!T || !ac) return;
+  const sp = 60 / T.bpm / 2;
+  while (mus.next < ac.currentTime + .15) {
+    const i = mus.step, at = mus.next, l = T.L[i % T.L.length], b = T.B[i % T.B.length];
+    if (typeof l === 'number') tone(l, at, sustain(T.L, i) * sp * .92, T.wave, T.wave === 'square' ? .035 : .06);
+    if (typeof b === 'number') tone(b, at, sustain(T.B, i) * sp * .85, 'triangle', .07);
+    const k = i % 8;
+    if (T.drums && (k === 0 || k === 4 || (T.drums > 1 && k === 6))) drum('kick', at);
+    if (T.drums > 1 && (k === 2 || k === 6)) drum('snare', at);
+    if (T.drums && k % 2 === 1) drum('hat', at);
+    mus.next += sp; mus.step = (i + 1) % T.L.length;
+  }
+}
+function setMusic(key) {
+  if (key === mus.key) return;
+  clearInterval(mus.timer); mus.key = key;
+  if (!key || !ac) { mus.key = null; return; }
+  mus.step = 0; mus.next = ac.currentTime + .08;
+  mus.timer = setInterval(musicTick, 25); musicTick();
+}
+function wantMusic() {
+  if (!musicOn || !ac || st !== 'play' || paused) return null;
+  return boss && !boss.dying ? 'boss' : STAGE_TUNE[stg];
+}
+
 function beep(f, d, type = 'square', to = f, vol = .08) {
   if (!sound) return;
   try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    audio();
     const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime;
     o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(to, n + d);
     g.gain.setValueAtTime(vol, n); g.gain.exponentialRampToValueAtTime(.001, n + d);
@@ -273,7 +363,7 @@ function jump() {
   if (P.jumps > 1) puff(P.x, P.y + P.r, 6, '#ffffff');
 }
 
-function begin() { reset(); st = 'play'; pick.disabled = true; jump(); }
+function begin() { audio(); reset(); st = 'play'; pick.disabled = true; jump(); }
 function press() {
   if (paused) { paused = false; return; }
   if (st === 'title') begin();
@@ -1129,13 +1219,17 @@ addEventListener('keydown', e => {
     e.preventDefault(); if (!e.repeat) press();
   }
 });
-const toggleSnd = () => { sound = !sound; for (const b of [sndBtn, snd2]) { b.textContent = sound ? '音 オン' : '音 オフ'; b.setAttribute('aria-pressed', !sound); } };
+const toggleSnd = () => { sound = !sound; for (const b of [sndBtn, snd2]) { b.textContent = sound ? '効果音 オン' : '効果音 オフ'; b.setAttribute('aria-pressed', sound); } };
+const bgmBtns = [document.getElementById('bgm'), document.getElementById('bgm2')];
+const showBgm = () => bgmBtns.forEach(b => { b.textContent = musicOn ? 'BGM オン' : 'BGM オフ'; b.setAttribute('aria-pressed', musicOn); });
+bgmBtns.forEach(b => b.addEventListener('click', () => { musicOn = !musicOn; audio(); try { localStorage.setItem('mochiBgm', musicOn ? '1' : '0'); } catch (e) {} showBgm(); }));
+showBgm();
 sndBtn.addEventListener('click', toggleSnd); snd2.addEventListener('click', toggleSnd);
 
 let last = 0;
 function loop(now) {
   const dt = Math.min(.033, (now - last) / 1000 || 0); last = now;
-  if (!paused) update(dt); draw(); requestAnimationFrame(loop);
+  if (!paused) update(dt); draw(); setMusic(wantMusic()); requestAnimationFrame(loop);
 }
 function start(d) {
   if (d) {
