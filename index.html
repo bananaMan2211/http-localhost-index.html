@@ -58,7 +58,9 @@ h2{font-size:20px;margin:0 0 10px}
 .rk-st,.rk-note{color:var(--sub);margin:8px 0 0;font-size:14px}
 .rk-st:empty,#rk-me:empty{display:none}
 #menu,#pad{display:none}
-body.play{overflow:hidden;overscroll-behavior:none}
+html.play,body.play{overflow:hidden;overscroll-behavior:none;touch-action:none;height:100%}
+body.play{position:fixed;inset:0;width:100%}
+body.play header{touch-action:none}
 body.play #play{position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 64px) max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 12px) max(12px,env(safe-area-inset-left,0px));touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.play header{position:fixed;z-index:11;top:0;left:0;right:0;margin:0;flex-wrap:nowrap;padding:calc(env(safe-area-inset-top,0px) + 10px) max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px))}
 body.play h1,body.play #play .bar{display:none}
@@ -1200,16 +1202,19 @@ document.getElementById('jump').addEventListener('click', press);
 
 // スマホの全画面モード
 function enterPlay(full) {
-  document.body.classList.add('play'); scrollTo(0, 0);
+  scrollTo(0, 0); document.documentElement.classList.add('play'); document.body.classList.add('play');
   if (full) { try { document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {} }
 }
 function exitPlay() {
   if (st === 'play') paused = true;
-  document.body.classList.remove('play');
+  document.documentElement.classList.remove('play'); document.body.classList.remove('play');
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
   scrollTo(0, 0);
 }
 document.getElementById('full').addEventListener('click', () => enterPlay(true));
+// 全画面モードでは、すばやいタップをブラウザのスクロールや拡大にしない（ボタンはふつうに押せる）
+const hold = e => { if (isPlay() && !e.target.closest?.('button')) e.preventDefault(); };
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'dblclick', 'gesturestart']) document.addEventListener(ev, hold, { passive: false });
 document.getElementById('menu').addEventListener('click', exitPlay);
 document.addEventListener('visibilitychange', () => { if (document.hidden && st === 'play') paused = true; });
 if (matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600) enterPlay(false);
