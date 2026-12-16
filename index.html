@@ -431,8 +431,13 @@ function jump() {
   if (P.jumps > 1) puff(P.x, P.y + P.r, 6, '#ffffff');
 }
 
+// 人数を数える（公開サイトだけで動く。集計ページに名前つきの出来事として出る）
+let playedOnce = false;
+function track(name, title) { try { window.goatcounter?.count?.({ path: name, title, event: true }); } catch (e) {} }
 function begin() {
   audio(); reset(); st = 'play'; pick.disabled = true; jump();
+  if (!playedOnce) { playedOnce = true; track('play', '遊んだ人（ページを開いて1回目のプレイ）'); }
+  track('game', 'ゲームをはじめた回数');
   played.add(CHARS[ci].id); save('mochiPlayed', JSON.stringify([...played]));
   if (CHARS.every(c => played.has(c.id))) award('allch');
 }
@@ -572,7 +577,7 @@ function hitBoss() {
   beep(140, .25, 'sawtooth', 70, .1);
   if (b.hp <= 0) {
     b.dying = 1.6; proj = []; pstars = []; shots = [];
-    runBoss++; award('boss1'); if (runBoss >= 3) award('boss3');
+    runBoss++; track('boss', 'ボスをたおした回数'); award('boss1'); if (runBoss >= 3) award('boss3');
     const pts = BOSS_POINT * (b.i + 1);
     bonus += pts; pops.push({ text: `+${pts}`, c: '#ffe14d', x: b.x - 40, y: b.y - 90, l: 1.6 });
     [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => beep(f, .18, 'square', f, .07), 300 + k * 140));
@@ -585,7 +590,7 @@ function endBoss() {
   stageStart = Math.floor(dist / 20); gap = 500; itemCd = 0;
   if (stg < last) nextStage(stg + 1);
   else {
-    bossLoop++; fade = .8; award('clear');
+    bossLoop++; fade = .8; award('clear'); track('clear', '全ステージクリアした回数');
     banner = { text: 'ボスをたおした！', sub: bossLoop === 1 ? '全ステージクリア！まだまだ続くよ' : `${bossLoop} 回目のクリア！`, t: 3 };
   }
 }
@@ -1256,6 +1261,7 @@ function renderRecs() {
 const SHARE_URL = '';
 async function share() {
   if (st === 'play') paused = true;
+  track('share', 'シェアボタンが押された回数');
   const sc = st === 'over' && score > 0 ? score : best;
   const text = sc > 0 ? `もちジャンプで ${sc} 点とったよ！これをこえられる？` : 'もちジャンプであそんでるよ！';
   const data = SHARE_URL ? { title: 'もちジャンプ', text, url: SHARE_URL } : { title: 'もちジャンプ', text };
