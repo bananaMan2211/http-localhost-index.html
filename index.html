@@ -2018,6 +2018,7 @@ document.getElementById('padver').textContent = `ver ${VERSION}（むずかし�
 
 addEventListener('keydown', e => {
   if (news.open) return;
+  if (e.target.closest?.('input, textarea, select')) return;
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     if (e.target.tagName === 'BUTTON' && e.code === 'Space') return;
     e.preventDefault(); if (!e.repeat) press();
