@@ -146,6 +146,15 @@ body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(i
 .zk b{display:block;font-size:14px;line-height:1.35}
 .zk small{display:block;color:var(--sub);font-size:12px;line-height:1.35}
 .zk .no b{color:var(--sub)}
+.h-sub{font-size:17px;margin:18px 0 4px}
+.rec-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+#imgdlg{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:4px solid var(--edge);border-radius:22px;background:var(--card);color:var(--ink);padding:18px 20px;box-shadow:0 8px 0 var(--edge)}
+#imgdlg::backdrop{background:rgb(20 10 30/.6)}
+#imgdlg h2{margin:0 0 10px}
+#imgdlg img{display:block;width:100%;border-radius:14px;border:3px solid var(--edge);-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+.dlg-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.dlg-row button{flex:1 1 140px}
+#imgdlg-share{background:var(--acc);color:#fff}
 </style>
 </head>
 <body>
@@ -196,13 +205,18 @@ body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(i
   <section class="box" aria-labelledby="rec-h">
     <h2 id="rec-h">じぶんの記録 TOP5</h2>
     <ol id="recs" class="recs-list"></ol>
-    <p class="sub-note">この端末の中だけに保存されます。</p>
+    <p class="sub-note">この端末の中だけに保存されます。称号：<b id="mytitle"></b></p>
+    <p class="rec-row"><button type="button" id="profBtn">プロフィールカードを作る</button><button type="button" id="ghostBtn">ゴーストを友だちに送る</button></p>
   </section>
 
   <section class="box" aria-labelledby="day-h">
     <div class="sec-top"><h2 id="day-h">今日のお題</h2><span class="pill">★ <b id="wallet">0</b></span></div>
     <p class="daily-t" id="daily"></p>
     <p class="sub-note">お題は毎日かわります。クリアすると星がもらえて、きせかえに使えます。</p>
+    <h2 class="h-sub">今週のチャレンジ</h2>
+    <p class="daily-t" id="weekly"></p>
+    <p class="sub-note">月曜日にかわります。クリアすると星が 100 個もらえます。</p>
+    <p class="sub-note" id="login"></p>
   </section>
 
   <fieldset id="pick">
@@ -245,6 +259,13 @@ body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(i
   </section>
 </main>
 
+<dialog id="imgdlg" aria-labelledby="imgdlg-h">
+  <h2 id="imgdlg-h">画像ができました</h2>
+  <img id="imgdlg-img" alt="">
+  <p class="sub-note">画像を長押し（パソコンは右クリック）すると保存できます。</p>
+  <div class="dlg-row"><button id="imgdlg-share" type="button">シェアする</button><button id="imgdlg-close" type="button">閉じる</button></div>
+</dialog>
+
 <dialog id="news" aria-labelledby="news-h">
   <p class="news-tag">NEW</p>
   <h2 id="news-h">アップデート情報</h2>
@@ -276,7 +297,10 @@ const CHARS = [
   { id: 'kuri',  name: 'くり',   desc: 'ハートを 1 つ持ってスタート', r: 21, g: 2250, j: 740, j2: 640, n: 2, shield: true,
     lock: { t: 'ボスを 1 体たおす', ok: () => reached >= 1 } },
   { id: 'kira',  name: 'きらり', desc: '星の点が 2 倍',               r: 20, g: 2200, j: 750, j2: 650, n: 2, starX: 2,
-    lock: { t: 'ミッションを 6 個たっせいする', ok: () => done.size >= 6 } }
+    lock: { t: 'ミッションを 6 個たっせいする', ok: () => done.size >= 6 } },
+  // 星で買えるキャラ: price=必要な星の数 dive=空中でタップすると急降下 hover=2 段目のあと少し止まれる
+  { id: 'pen',   name: 'ペンギン', desc: '空中でタップすると急降下できる',         r: 21, g: 2250, j: 760, j2: 0,   n: 1, dive: true,  price: 250 },
+  { id: 'tori',  name: 'ことり',   desc: '2 段目のジャンプのあと、ふわっと止まれる', r: 19, g: 2200, j: 740, j2: 560, n: 2, hover: true, price: 350 }
 ];
 // ステージ: ground=地面の障害物 fly=空の敵 deco=背景の木 wx=天気
 const STAGES = [
@@ -311,7 +335,11 @@ const HATS = [
   { id: 'crown',  name: 'おうかん',       price: 300 },
   // 期間限定: ev のイベント中だけ買える。買ったらずっと使える
   { id: 'santa',  name: 'サンタぼうし',   price: 30, ev: 'xmas' },
-  { id: 'kagami', name: 'かがみもち',     price: 30, ev: 'newyear' }
+  { id: 'kagami', name: 'かがみもち',     price: 30, ev: 'newyear' },
+  { id: 'heartband', name: 'ハートのカチューシャ', price: 30, ev: 'valentine' },
+  { id: 'momo',      name: 'もものはなかざり',     price: 30, ev: 'hina' },
+  { id: 'hachimaki', name: 'はちまき',             price: 30, ev: 'natsu' },
+  { id: 'witch',     name: 'まじょのぼうし',       price: 30, ev: 'halloween' }
 ];
 const DAILY_REWARD = 30;   // 今日のお題をクリアしたときにもらえる星（イベント中は 2 倍）
 // ボス: ステージの順。g=地面をころがる玉の色 a=空を飛ぶ玉の色 hy=浮かぶ高さ
@@ -346,14 +374,29 @@ const PETS = [
   { id: 'neko',  name: 'こねこ',         desc: '1 回だけ障害物から守ってくれる', price: 120 },
   { id: 'fairy', name: 'ほしのようせい', desc: 'アイテムが出やすくなる',         price: 200 }
 ];
-// 期間限定イベント: 12/1〜12/25 クリスマス、12/26〜1/7 お正月。URL に ?event=xmas か ?event=newyear をつけると試せる
+// 期間限定イベント（月, 日, 月, 日 のあいだ）。URL に ?event=valentine などをつけると試せる
+const EVENTS = {
+  xmas:      { name: 'クリスマス',   hello: 'メリークリスマス！',     when: [[12, 1, 12, 25]] },
+  newyear:   { name: 'お正月',       hello: 'あけましておめでとう！', when: [[12, 26, 12, 31], [1, 1, 1, 7]] },
+  valentine: { name: 'バレンタイン', hello: 'ハッピーバレンタイン！', when: [[2, 1, 2, 14]] },
+  hina:      { name: 'ひなまつり',   hello: 'たのしいひなまつり！',   when: [[2, 26, 3, 3]] },
+  natsu:     { name: '夏まつり',     hello: '夏まつりだ！',           when: [[7, 20, 8, 31]] },
+  halloween: { name: 'ハロウィン',   hello: 'ハッピーハロウィン！',   when: [[10, 15, 10, 31]] }
+};
 const EV = (() => {
-  try { const q = new URLSearchParams(location.search).get('event'); if (q === 'xmas' || q === 'newyear') return q; if (q === 'none') return null; } catch (e) {}
-  const d = new Date(), m = d.getMonth() + 1, day = d.getDate();
-  if (m === 12 && day <= 25) return 'xmas';
-  if ((m === 12 && day >= 26) || (m === 1 && day <= 7)) return 'newyear';
+  try { const q = new URLSearchParams(location.search).get('event'); if (q && Object.hasOwn(EVENTS, q)) return q; if (q === 'none') return null; } catch (e) {}
+  const d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate();
+  for (const k in EVENTS) if (EVENTS[k].when.some(([m1, d1, m2, d2]) => md >= m1 * 100 + d1 && md <= m2 * 100 + d2)) return k;
   return null;
 })();
+// 週の名前（月曜はじまり）。今週のチャレンジと今週のランキングで使う
+function isoWeek(d = new Date()) {
+  const u = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), day = u.getUTCDay() || 7;
+  u.setUTCDate(u.getUTCDate() + 4 - day);
+  const y = u.getUTCFullYear(), w = Math.ceil(((u - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
+  return `${y}-${String(w).padStart(2, '0')}`;
+}
+const clampI = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.floor(Number(v) || 0)));
 // ==========================================
 
 const main = document.getElementById('cv');
@@ -388,6 +431,7 @@ const buzz = ms => { try { navigator.vibrate?.(ms); } catch (e) {} };
 const eff = { inv: 0, mag: 0, wing: 0 };
 const P = { x: 120, y: GY - 22, vy: 0, r: 22, jumps: 0, sq: 0, dead: false };
 const pet = { x: 74, y: GY - 12 };
+let gims = [], storm = null, runSpring = 0, runWarp = 0, vsMsg = '', fg = null;
 let di = 1, mi = 0, tut = null, wantTut = false, timeLeft = 0, rt = 0, gh = null, ghRec = [], ghPassed = false, petGuard = false, endBy = '';
 const clouds = Array.from({ length: 5 }, (_, i) => ({ x: i * 180 + rnd(0, 80), y: rnd(40, 150), s: rnd(.7, 1.3) }));
 
@@ -406,6 +450,20 @@ const DF = () => DIFFS[di], MODE = () => MODES[mi].id;
 const stageLen = () => MODE() === 'rush' ? RUSH_LEN : CONFIG.stageLen;
 const gkey = () => `${DIFFS[di].id}-${s0}`;
 const tutNext = () => (wantTut || !tutDone) && MODE() === 'normal';
+// 友だちのゴースト（URL の ?vs=1&n=名前&s=点&d=きょり&c=キャラ&f=むずかしさ&o=スタート&y=高さ）
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.get('vs') === '1') {
+    const f = DIFFS.findIndex(d => d.id === q.get('f')), o = clampI(q.get('o'), 0, STAGES.length - 1), c = CHARS.find(x => x.id === q.get('c'));
+    const bin = atob((q.get('y') || '').replace(/-/g, '+').replace(/_/g, '/'));
+    const y = Array.from(bin, ch => ch.charCodeAt(0) * 2).slice(0, 1500);
+    if (f >= 0 && y.length > 5) {
+      fg = { friend: true, n: String(q.get('n') || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 10) || 'ともだち', s: clampI(q.get('s'), 0, 1e6), d: clampI(q.get('d'), 0, 1e8), c: c ? c.id : 'mochi', y, key: `${DIFFS[f].id}-${o}` };
+      di = f; s0 = o; mi = 0;
+    }
+    history.replaceState(null, '', location.pathname);
+  }
+} catch (e) {}
 
 // ---- 音 ----
 let ac = null;
@@ -519,15 +577,20 @@ function reset() {
   shield = !!ch.shield || DF().id === 'easy'; runBoss = 0; runSmash = 0; runItems = 0; runJumps = 0; recMsg = '';
   stg = s0; banner = null; gap = 420; P.r = ch.r; P.y = GY - P.r; P.vy = 0; P.jumps = 0; P.sq = 0; P.dead = false;
   timeLeft = TIME_LIMIT; rt = 0; ghRec = []; ghPassed = false; endBy = ''; tut = null;
-  gh = MODE() === 'normal' && ghosts[gkey()] && Array.isArray(ghosts[gkey()].y) ? ghosts[gkey()] : null;
+  gims = []; storm = null; runSpring = 0; runWarp = 0; vsMsg = ''; P.hover = 0;
+  gh = MODE() !== 'normal' ? null : fg && fg.key === gkey() ? fg : ghosts[gkey()] && Array.isArray(ghosts[gkey()].y) ? ghosts[gkey()] : null;
   petGuard = curPet === 'neko';
   sgEl.textContent = stg + 1;
 }
 
 function jump() {
   const ch = CHARS[ci];
-  if (P.jumps >= ch.n + (eff.wing > 0 ? 1 : 0)) return;
-  P.vy = -(P.jumps ? ch.j2 : ch.j); P.jumps++; P.sq = -.5; runJumps++;
+  if (P.jumps >= ch.n + (eff.wing > 0 ? 1 : 0)) {
+    if (ch.dive && P.y < GY - P.r - 6 && P.vy < 1000) { P.vy = 1150; P.sq = .4; beep(500, .15, 'square', 180, .06); puff(P.x, P.y - P.r, 5, '#ffffff'); }
+    return;
+  }
+  P.vy = -(P.jumps ? (ch.j2 || ch.j * .85) : ch.j); P.jumps++; P.sq = -.5; runJumps++;
+  if (ch.hover && P.jumps >= 2) P.hover = .5;
   beep(330 + P.jumps * 110, .12, 'square', 660 + P.jumps * 270);
   if (P.jumps > 1) puff(P.x, P.y + P.r, 6, '#ffffff');
 }
@@ -540,10 +603,12 @@ function begin() {
   if (tutNext()) { tut = { step: 0, hold: '', o: null }; wantTut = false; }
   st = 'play'; pick.disabled = true; jump();
   dailyDone = load('mochiDaily') === today(); renderDaily();
+  weeklyDone = load('mochiWeekly') === isoWeek(); renderWeekly();
+  charN[CHARS[ci].id] = (charN[CHARS[ci].id] || 0) + 1; save('mochiCharN', JSON.stringify(charN));
   if (!playedOnce) { playedOnce = true; track('play', '遊んだ人（ページを開いて1回目のプレイ）'); }
   track('game', 'ゲームをはじめた回数');
   played.add(CHARS[ci].id); save('mochiPlayed', JSON.stringify([...played]));
-  if (CHARS.every(c => played.has(c.id))) award('allch');
+  if (CHARS.filter(c => !c.price).every(c => played.has(c.id))) award('allch');
 }
 function press() {
   if (paused) { paused = false; return; }
@@ -557,6 +622,12 @@ function spawn() {
   const S = STAGES[stg], ch = CHARS[ci], x = W + 60;
   const flyOk = stg > 0 || score >= CONFIG.flyFrom;
   let o;
+  if (score > 60) {
+    const roll = Math.random();
+    if (roll < .07) return gim('spring', x);
+    if (roll < .13) return gim('plat', x);
+    if (score > 200 && roll < .145) return gim('warp', x);
+  }
   if (flyOk && Math.random() < .22) { o = { k: 'fly', f: S.fly, x, y: GY - 122, w: 34, h: 26, ph: rnd(0, 6) }; reg('f:' + S.fly); }
   else { const k = S.ground[Math.floor(Math.random() * S.ground.length)]; o = { k, x, w: SIZE[k][0], h: SIZE[k][1] }; o.y = GY - o.h; reg('o:' + k); }
   obs.push(o);
@@ -574,6 +645,34 @@ function spawn() {
     for (let i = -1; i <= 1; i++) coins.push({ x: c0 + i * 38, y: GY - hy - (i ? 0 : 18), got: false });
   }
 }
+
+// ---- しかけ: ばね（高く飛ぶ） うごく床（乗れる） ワープ（先へ進む） ----
+const platY = o => o.y0 + Math.sin(t * 2 + o.ph) * 28;
+function gim(k, x) {
+  const ch = CHARS[ci], air = 2 * ch.j / ch.g, min = spd * air * 1.12 + 150 * DF().gap;
+  if (k === 'spring') {
+    gims.push({ k, x, w: 36, sq: 0 });
+    const vy = Math.sqrt(2 * ch.g * 270), T = 2 * vy / ch.g;
+    for (let i = 1; i <= 5; i++) { const tt = T * i / 6; coins.push({ x: x + 18 + spd * tt, y: GY - P.r - (vy * tt - ch.g * tt * tt / 2), got: false }); }
+    gap = spd * T + 200;
+  } else if (k === 'plat') {
+    const w = 130;
+    gims.push({ k, x, w, h: 14, y0: GY - 120, ph: rnd(0, 6) });
+    for (let i = 0; i < 3; i++) coins.push({ x: x + 25 + i * 40, y: GY - 162, got: false });
+    gap = w + min;
+  } else {
+    gims.push({ k, x: x + 40, y: GY - 130 });
+    gap = min + 160;
+  }
+  reg('g:' + k);
+}
+function warp(g) {
+  g.used = true; runWarp++; fade = 1; shake = .15;
+  dist += 1600; obs = obs.filter(o => o.x < P.x - 40); coins = coins.filter(c => c.x < P.x); gims = gims.filter(o => o.x < P.x - 60 || o === g);
+  gap = 420; pop('ワープ！', '#c9a6ff');
+  [400, 600, 900, 1300].forEach((f, i) => setTimeout(() => beep(f, .12, 'sine', f * 1.5, .06), i * 70));
+}
+function thunder() { beep(90, .7, 'sawtooth', 40, .07); setTimeout(() => beep(60, .5, 'triangle', 35, .08), 120); }
 
 // ---- はじめての練習 ----
 function tutTick() {
@@ -612,6 +711,7 @@ function die(by = 'crash') {
   else [784, 659, 523, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, .14, 'square', f, .06), i * 110));
   if (score > best) { best = score; save('mochiBest', best); }
   if (MODE() === 'time' && score >= 500) award('ta500');
+  if (gh && gh.friend) { vsMsg = score > gh.s ? `${gh.n}に勝った！` : `${gh.n}まで あと ${gh.s - score} 点`; if (score > gh.s) { track('vswin', '友だちのゴーストに勝った回数'); setTimeout(chime, 300); } }
   saveGhost();
   save('mochiStarsAll', totalStars); save('mochiWallet', wallet); addRec(); checkUnlocks(); renderHats();
   if (zkDirty) renderZukan();
@@ -663,8 +763,8 @@ function startBoss() {
   const i = stg, B = BOSSES[i];
   const hp = BOSS_HP + Math.floor(i / 2) + bossLoop;
   reg('b:' + B.id);
-  boss = { i, hp, max: hp, x: W + 160, y: GY - 80 + B.hy, t: 0, atk: 1.2, n: 0, hit: 0, dying: 0, toss: 0 };
-  banner = { text: `ボス　${B.name}`, sub: '光るほしを取ると反撃できる！', t: 3 };
+  boss = { i, hp, max: hp, x: W + 160, y: GY - 80 + B.hy, t: 0, atk: 1.2, n: 0, hit: 0, dying: 0, toss: 0, p2: DF().id === 'hard' };
+  banner = { text: `ボス　${B.name}`, sub: boss.p2 ? 'むずかしいでは はじめから本気！' : '光るほしを取ると反撃できる！', t: 3 };
   [196, 185, 175, 165].forEach((f, k) => setTimeout(() => beep(f, .22, 'sawtooth', f * .9, .07), k * 220));
 }
 
@@ -684,13 +784,13 @@ function updBoss(dt) {
     b.n++; b.toss = .3;
     if (b.n % 3 === 0) { pstars.push({ x: b.x - 60, y: GY - 108, ph: rnd(0, 6) }); b.atk = 1.4; beep(880, .15, 'triangle', 1320, .05); }
     else {
-      const air = b.n > 1 && Math.random() < .4;
+      const air = b.n > 1 && Math.random() < (b.p2 ? .55 : .4);
       proj.push({ k: 'proj', bi: b.i, air, x: b.x - 60, y: air ? GY - 122 : GY - 15, r: air ? 12 : 15, rot: 0 });
-      b.atk = Math.max(1.05, 1.75 - b.i * .12) * rnd(.95, 1.25);
+      b.atk = Math.max(1.05, 1.75 - b.i * .12) * rnd(.95, 1.25) * (b.p2 ? .72 : 1);
       beep(air ? 300 : 160, .12, 'square', air ? 200 : 110, .06);
     }
   }
-  const pv = (360 + b.i * 40) * DF().pv;
+  const pv = (360 + b.i * 40) * DF().pv * (b.p2 ? 1.15 : 1);
   for (const p of proj) { p.x -= pv * dt; p.rot -= pv * dt / 15; }
   for (const p of pstars) p.x -= 230 * dt;
   for (const p of proj) if ((p.x - P.x) ** 2 + (p.y - P.y) ** 2 < (P.r * .85 + p.r) ** 2 && bump(p)) return;
@@ -714,6 +814,7 @@ function hitBoss() {
   const b = boss;
   if (!b || b.dying) return;
   b.hp--; b.hit = .45; shake = .25; buzz(30);
+  if (!b.p2 && b.hp > 0 && b.hp <= b.max / 2) { b.p2 = true; shake = .45; pops.push({ text: '本気モード！', c: '#ff5a5a', x: b.x - 40, y: b.y - 100, l: 1.8 }); setTimeout(() => beep(90, .5, 'sawtooth', 55, .1), 200); }
   for (let k = 0; k < 16; k++) parts.push({ x: b.x - 30, y: b.y, vx: rnd(-260, 120), vy: rnd(-300, 60), l: .5, m: .5, c: k % 2 ? '#ffe14d' : '#ffffff', r: rnd(3, 6) });
   beep(140, .25, 'sawtooth', 70, .1);
   if (b.hp <= 0) {
@@ -738,7 +839,7 @@ function endBoss() {
 
 function nextStage(si) {
   stg = si; fade = .8; sgEl.textContent = si + 1;
-  const isNew = si > reached && MODE() !== 'rush';
+  const isNew = si > reached && MODE() !== 'rush' && !(gh && gh.friend);
   if (isNew) { reached = si; save('mochiStage', si); renderStages(); checkUnlocks(); }
   banner = { text: `ステージ ${si + 1}　${STAGES[si].name}`, sub: isNew ? 'スタート地点に追加！' : '', t: 2.6 };
   [523, 659, 784].forEach((f, i) => setTimeout(() => beep(f, .14, 'square', f, .06), i * 110));
@@ -753,7 +854,15 @@ function update(dt) {
   if (st === 'play') {
     spd = Math.min(CONFIG.maxSpeed * DF().max, spd + CONFIG.speedUp * DF().up * dt);
     dist += dx; rt += dt;
-    P.vy += ch.g * dt; P.y += P.vy * dt;
+    const pb = P.y + P.r;
+    const hov = P.hover > 0 && P.vy >= 0; // ことり: 2 段目のジャンプのてっぺんから、すこしのあいだ ふわっと止まる
+    if (hov) P.hover = Math.max(0, P.hover - dt);
+    P.vy += ch.g * (hov ? .15 : 1) * dt; if (hov && P.vy > 40) P.vy = 40;
+    P.y += P.vy * dt;
+    for (const g of gims) if (g.k === 'plat') {
+      const top = platY(g);
+      if (P.x > g.x - 6 && P.x < g.x + g.w + 6 && P.vy >= 0 && P.y + P.r >= top - 2 && pb <= top + 12) { P.y = top - P.r; P.vy = 0; P.jumps = 0; P.hover = 0; }
+    }
     if (P.y >= GY - P.r) {
       if (P.vy > 400) { P.sq = Math.min(.8, P.vy / 1400); puff(P.x, GY, 5, '#e8c9a4'); }
       P.y = GY - P.r; P.vy = 0; P.jumps = 0;
@@ -763,6 +872,22 @@ function update(dt) {
     for (const k in eff) eff[k] = Math.max(0, eff[k] - dt);
     hurt = Math.max(0, hurt - dt);
     for (const o of obs) o.x -= dx;
+    for (const g of gims) {
+      g.x -= dx; g.sq = Math.max(0, (g.sq || 0) - dt * 4);
+      if (g.used) continue;
+      if (g.k === 'spring' && Math.abs(P.x - (g.x + 18)) < 18 + P.r * .6 && P.y + P.r > GY - 24 && P.vy >= 0) {
+        g.used = true; g.sq = 1; P.vy = -Math.sqrt(2 * ch.g * 270); P.jumps = 1; runSpring++; pop('びよーん！', '#ffffff');
+        beep(200, .3, 'sine', 900, .08);
+      } else if (g.k === 'warp' && (g.x - P.x) ** 2 + (g.y - P.y) ** 2 < (26 + P.r) ** 2) warp(g);
+    }
+    gims = gims.filter(g => g.x > -160);
+    if (storm) {
+      storm.t -= dt; storm.fl = Math.max(0, storm.fl - dt * 3);
+      if ((storm.nx -= dt) <= 0) { storm.fl = 1; storm.nx = rnd(2, 4.5); storm.bx = rnd(W * .2, W * .9); thunder(); }
+      if (storm.t <= 0) storm = null;
+    } else if (!tut && !boss && !banner && STAGES[stg].wx !== 'snow' && STAGES[stg].wx !== 'ember' && Math.random() < dt / 45) {
+      storm = { t: 12, fl: 0, nx: 1.5, bx: 0 }; banner = { text: 'あめがふってきた！', sub: 'かみなりで暗くなるよ', t: 2 };
+    }
     for (const c of coins) {
       c.x -= dx;
       const mr = eff.mag > 0 ? 280 : curPet === 'piyo' ? 120 : 0;
@@ -793,9 +918,9 @@ function update(dt) {
     if (boss && st === 'play') updBoss(dt);
     const ds = Math.floor(dist / 20);
     score = Math.floor((ds + stars * CONFIG.starPoint * (ch.starX || 1) + bonus) * DF().x);
-    scoreMissions(); checkDaily();
+    scoreMissions(); checkDaily(); checkWeekly();
     if (MODE() === 'normal') { const gi = Math.floor(rt * 10); while (ghRec.length <= gi && ghRec.length < 6000) ghRec.push(Math.max(0, Math.round(GY - P.r - P.y))); }
-    if (gh && !ghPassed && st === 'play' && dist > gh.d) { ghPassed = true; pop('ベストの地点をこえた！', '#ffe14d'); chime(); }
+    if (gh && !ghPassed && st === 'play' && dist > gh.d) { ghPassed = true; pop(`${gh.friend ? gh.n + 'の' : 'ベストの'}地点をこえた！`, '#ffe14d'); chime(); }
     if (!boss && !tut && st === 'play' && ds >= stageStart + stageLen() && !obs.some(o => o.x > P.x)) startBoss();
     if (MODE() === 'time' && st === 'play') { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; die('time'); } }
   } else if (st === 'over') {
@@ -919,23 +1044,48 @@ function castles() {
   }
 }
 
-// 期間限定イベントのかざり（画面の上のライト・旗）
+// 期間限定イベントのかざり（画面の上のライト・旗・ちょうちん、空のもの）
 function eventDeco() {
   if (!EV) return;
   if (EV === 'xmas' && STAGES[stg].wx !== 'snow') weather({ wx: 'snow' });
+  else if (EV === 'valentine' || EV === 'hina') {
+    for (let i = 0; i < 18; i++) {
+      const a = hash(i + 200), b = hash(i + 230), x = wrap(a * W * 1.3 - scroll * .2 + Math.sin(t + i) * 20, W + 40) - 20;
+      if (EV === 'valentine') { cx.globalAlpha = .7; itemIcon('heart', x, H - wrap(b * H + t * (20 + a * 20), H + 30), 5 + a * 4); }
+      else { cx.globalAlpha = .9; ell(x, wrap(b * H + t * (25 + a * 20), H + 30) - 15, 4, 2.5, '#ffb3cf', t + i); }
+    }
+    cx.globalAlpha = 1;
+  } else if (EV === 'natsu') {
+    for (let i = 0; i < 2; i++) {
+      const T = t * .35 + i * .5, p = wrap(T, 1), n = Math.floor(T), fx = W * (.2 + .6 * hash(n * 7 + i)), fy = 60 + 60 * hash(n * 3 + i);
+      if (p < .6) { const r = p / .6 * 46; cx.globalAlpha = 1 - p / .6; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; circle(fx + Math.cos(a) * r, fy + Math.sin(a) * r, 2.5, ['#ffd23f', '#ff5a8a', '#6fc2ff'][(i + k) % 3]); } }
+    }
+    cx.globalAlpha = 1;
+  }
+  const style = { xmas: 'lights', natsu: 'lanterns', halloween: 'pumpkins' }[EV] || 'flags';
+  const FLAG = { newyear: ['#e8413a', '#ffffff'], valentine: ['#ff5a8a', '#ffd1e3'], hina: ['#ff9ec4', '#ffffff', '#8fd06a'] }[EV] || ['#e8413a', '#ffffff'];
   const L = 80, o = scroll * .3, base = Math.floor(o / L), off = o - base * L;
-  cx.strokeStyle = EV === 'xmas' ? '#2f6a3a' : '#b8322a'; cx.lineWidth = 3; cx.beginPath();
+  cx.strokeStyle = { xmas: '#2f6a3a', halloween: '#3a2a4a', natsu: '#5a3a2a' }[EV] || '#b8322a'; cx.lineWidth = 3; cx.beginPath();
   for (let k = -1; k < W / L + 2; k++) { const x = k * L - off; cx.moveTo(x, 4); cx.quadraticCurveTo(x + L / 2, 26, x + L, 4); }
   cx.stroke();
   for (let k = -1; k < W / L + 2; k++) {
     const x = k * L - off, seg = base + k;
     for (let j = 1; j <= 3; j++) {
-      const u = j / 4, bx = x + L * u, by = 4 + 2 * u * (1 - u) * 22;
-      if (EV === 'xmas') {
-        const c = ['#ff5a5a', '#ffd23f', '#5fd068', '#4aa8ff'][(seg * 3 + j) & 3], on = Math.sin(t * 3 + seg * 3 + j) > -.2;
+      const u = j / 4, bx = x + L * u, by = 4 + 2 * u * (1 - u) * 22, n = seg * 3 + j;
+      if (style === 'lights') {
+        const c = ['#ff5a5a', '#ffd23f', '#5fd068', '#4aa8ff'][n & 3], on = Math.sin(t * 3 + n) > -.2;
         if (on) { cx.globalAlpha = .35; circle(bx, by + 6, 9, c); cx.globalAlpha = 1; }
         circle(bx, by + 6, 4.5, on ? c : '#6b5a5a');
-      } else poly([[bx - 10, by - 1], [bx + 10, by + 1], [bx, by + 18]], (seg * 3 + j) % 2 ? '#e8413a' : '#ffffff');
+      } else if (style === 'lanterns') {
+        cx.globalAlpha = .3; circle(bx, by + 13, 13, '#ffd23f'); cx.globalAlpha = 1;
+        cx.fillStyle = '#2a1d10'; cx.fillRect(bx - 4, by + 2, 8, 3); cx.fillRect(bx - 4, by + 21, 8, 3);
+        ell(bx, by + 13, 7, 9, '#e8413a'); cx.strokeStyle = 'rgba(0,0,0,.25)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(bx - 6, by + 10); cx.lineTo(bx + 6, by + 10); cx.moveTo(bx - 6, by + 16); cx.lineTo(bx + 6, by + 16); cx.stroke();
+      } else if (style === 'pumpkins') {
+        cx.fillStyle = '#3f9a4a'; cx.fillRect(bx - 1.5, by + 1, 3, 4);
+        ell(bx, by + 11, 8, 7, '#ff8a2a');
+        poly([[bx - 5, by + 9], [bx - 2, by + 9], [bx - 3.5, by + 6.5]], '#3a2410'); poly([[bx + 2, by + 9], [bx + 5, by + 9], [bx + 3.5, by + 6.5]], '#3a2410');
+        poly([[bx - 4, by + 13], [bx + 4, by + 13], [bx, by + 16]], '#3a2410');
+      } else poly([[bx - 10, by - 1], [bx + 10, by + 1], [bx, by + 18]], FLAG[((n % FLAG.length) + FLAG.length) % FLAG.length]);
     }
   }
 }
@@ -964,6 +1114,44 @@ function scene(S) {
   const tx = scroll % 36;
   for (let x = -tx; x < W + 36; x += 36) poly([[x, GY + 12], [x + 8, GY + 20], [x + 16, GY + 12]], C.grass2);
   weather(S);
+}
+
+// ---- しかけの絵 ----
+function drawGim(o) {
+  if (o.k === 'spring') {
+    const x = o.x, top = GY - 18 + (o.sq || 0) * 8;
+    cx.globalAlpha = .2; ell(x + 18, GY + 3, 20, 4, '#000'); cx.globalAlpha = 1;
+    cx.fillStyle = '#8f98b8'; cx.fillRect(x + 2, GY - 4, 32, 4);
+    cx.strokeStyle = '#5a6178'; cx.lineWidth = 3; cx.lineJoin = 'round'; cx.beginPath();
+    for (let i = 0; i <= 4; i++) cx.lineTo(x + (i % 2 ? 28 : 8), GY - 4 - (GY - 8 - top) * i / 4);
+    cx.stroke();
+    cx.fillStyle = '#ff5a5a'; cx.beginPath(); cx.roundRect(x, top - 4, 36, 8, 4); cx.fill();
+    cx.fillStyle = 'rgba(255,255,255,.5)'; cx.fillRect(x + 4, top - 3, 20, 2);
+  } else if (o.k === 'plat') {
+    const y = platY(o);
+    cx.globalAlpha = .15; ell(o.x + o.w / 2, GY + 3, o.w * .4, 4, '#000'); cx.globalAlpha = 1;
+    cx.fillStyle = '#b98a5e'; cx.beginPath(); cx.roundRect(o.x, y, o.w, o.h, 7); cx.fill();
+    cx.fillStyle = '#7ac25a'; cx.beginPath(); cx.roundRect(o.x, y - 3, o.w, 7, 4); cx.fill();
+    cx.strokeStyle = '#8a5a33'; cx.lineWidth = 2; cx.beginPath(); for (let k = 1; k < 4; k++) { cx.moveTo(o.x + o.w * k / 4, y + 5); cx.lineTo(o.x + o.w * k / 4, y + o.h - 2); } cx.stroke();
+  } else if (o.k === 'warp') {
+    cx.globalAlpha = .25; circle(o.x, o.y, 34, '#c9a6ff'); cx.globalAlpha = 1;
+    for (let i = 0; i < 4; i++) { cx.strokeStyle = `hsla(${(t * 200 + i * 60) % 360},90%,65%,${.95 - i * .18})`; cx.lineWidth = 4; cx.beginPath(); cx.ellipse(o.x, o.y, 26 - i * 5, 30 - i * 6, 0, t * 4 + i, t * 4 + i + Math.PI * 1.5); cx.stroke(); }
+    cx.globalAlpha = .85; circle(o.x, o.y, 7, '#ffffff'); cx.globalAlpha = 1;
+  }
+}
+function drawStorm() {
+  if (!storm) return;
+  const a = Math.max(0, Math.min(1, storm.t, 12 - storm.t));
+  cx.globalAlpha = .32 * a; cx.fillStyle = '#141432'; cx.fillRect(-20, -20, W + 40, H + 40);
+  cx.globalAlpha = .55 * a; cx.strokeStyle = '#cfe0ff'; cx.lineWidth = 1.5; cx.beginPath();
+  for (let i = 0; i < 70; i++) { const x = wrap(hash(i) * W * 1.2 - t * 120 - scroll * .5, W + 40) - 20, y = wrap(hash(i + 30) * H + t * 700, H + 40) - 20; cx.moveTo(x, y); cx.lineTo(x - 5, y + 16); }
+  cx.stroke();
+  if (storm.fl > 0) {
+    cx.globalAlpha = storm.fl * .35; cx.fillStyle = '#ffffff'; cx.fillRect(-20, -20, W + 40, H + 40);
+    cx.globalAlpha = storm.fl; cx.strokeStyle = '#fff6b0'; cx.lineWidth = 4; cx.beginPath();
+    let x = storm.bx; cx.moveTo(x, 0); for (let y = 30; y < GY - 140; y += 30) { x += (hash(y + Math.floor(storm.bx)) - .5) * 40; cx.lineTo(x, y); } cx.stroke();
+  }
+  cx.globalAlpha = 1;
 }
 
 // ---- 障害物 ----
@@ -1148,6 +1336,20 @@ function body(ch, r, rx, ry, dead, blink) {
     cx.closePath(); cx.lineJoin = 'round'; cx.lineWidth = 5; cx.stroke();
     cx.fillStyle = grad(rx, ry, '#fff6b0', '#ffbf1a'); cx.fill(); cx.lineWidth = 2.5;
     face(s * .85, 4 * s, dead, blink);
+  } else if (ch.id === 'pen') {
+    ell(-rx * .42, ry * .96, rx * .3, ry * .14, '#ff9a2a'); ell(rx * .42, ry * .96, rx * .3, ry * .14, '#ff9a2a');
+    cx.fillStyle = grad(rx, ry, '#6d7fa6', '#26304a'); cx.beginPath(); cx.ellipse(0, 0, rx, ry * 1.04, 0, 0, Math.PI * 2); cx.fill(); cx.stroke();
+    ell(0, ry * .18, rx * .7, ry * .74, '#ffffff');
+    ell(-rx * .95, ry * .15, rx * .2, ry * .45, '#26304a', .35); ell(rx * .95, ry * .15, rx * .2, ry * .45, '#26304a', -.35);
+    face(s * .9, -1 * s, dead, blink);
+    poly([[-3 * s, 1 * s], [6 * s, 1 * s], [1.5 * s, 5.5 * s]], '#ff9a2a');
+  } else if (ch.id === 'tori') {
+    poly([[-2 * s, -ry * .9], [-6 * s, -ry * 1.28], [1 * s, -ry * .98], [4 * s, -ry * 1.32], [5 * s, -ry * .9]], '#4aa8e0');
+    poly([[rx * .82, -2 * s], [rx * 1.28, 1.5 * s], [rx * .82, 5 * s]], '#ffb02e');
+    cx.fillStyle = grad(rx, ry, '#e2f6ff', '#6cc4f0'); cx.beginPath(); cx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); cx.fill(); cx.stroke();
+    ell(0, ry * .4, rx * .6, ry * .45, '#fff7e0');
+    ell(-rx * .62, ry * .12, rx * .38, ry * .25, '#4aa8e0', -.5);
+    face(s * .88, -2 * s, dead, blink);
   } else {
     const n = 9, br = rx * .42, d = rx * .66, k = ry / rx;
     const bumps = () => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + .2; cx.moveTo(Math.cos(a) * d + br, Math.sin(a) * d * k); cx.arc(Math.cos(a) * d, Math.sin(a) * d * k, br, 0, Math.PI * 2); } };
@@ -1158,7 +1360,7 @@ function body(ch, r, rx, ry, dead, blink) {
 }
 
 // ---- きせかえの絵（体の中心が原点。top=頭のてっぺん） ----
-const HAT_TOP = { mochi: 1, mame: .98, purin: 1, wata: 1.06, kuri: 1.14, kira: 1.12 };
+const HAT_TOP = { mochi: 1, mame: .98, purin: 1, wata: 1.06, kuri: 1.14, kira: 1.12, pen: 1.04, tori: 1 };
 function hatBack(id, top, s) {
   if (id !== 'cat') return;
   cx.strokeStyle = '#3b2216'; cx.lineWidth = 2.5; cx.lineJoin = 'round';
@@ -1198,6 +1400,26 @@ function hatFront(id, top, s) {
     cx.beginPath(); cx.ellipse(0, y - 12 * s, 9 * s, 5 * s, 0, 0, Math.PI * 2); cx.fill(); cx.stroke();
     cx.fillStyle = '#ff9a2a'; cx.beginPath(); cx.arc(0, y - 19 * s, 5 * s, 0, Math.PI * 2); cx.fill(); cx.stroke();
     ell(4 * s, y - 24 * s, 4 * s, 2 * s, '#3f9a4a', -.5);
+  } else if (id === 'heartband') {
+    cx.strokeStyle = '#ff5a8a'; cx.lineWidth = 3 * s; cx.beginPath(); cx.arc(0, top + 12 * s, 14 * s, Math.PI * 1.12, Math.PI * 1.88); cx.stroke();
+    cx.strokeStyle = '#3b2216'; cx.lineWidth = 1.5;
+    for (const d of [-1, 1]) { cx.beginPath(); cx.moveTo(d * 6 * s, top + 1 * s); cx.lineTo(d * 9 * s, top - 6 * s); cx.stroke(); itemIcon('heart', d * 9 * s, top - 9 * s, 6 * s); }
+  } else if (id === 'momo') {
+    const x = -9 * s, y = top + 2 * s;
+    ell(x + 8 * s, y + 4 * s, 4.5 * s, 2 * s, '#5fbf4a', .5);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2 - Math.PI / 2; cx.fillStyle = '#ff9ec4'; cx.beginPath(); cx.arc(x + Math.cos(a) * 5 * s, y + Math.sin(a) * 5 * s, 4.2 * s, 0, Math.PI * 2); cx.fill(); cx.stroke(); }
+    circle(x, y, 3 * s, '#ffe14d');
+  } else if (id === 'hachimaki') {
+    const y = top + 7 * s;
+    poly([[-15 * s, y - 2 * s], [-25 * s, y - 7 * s], [-22 * s, y + 1 * s]], '#ffffff'); poly([[-15 * s, y + 1 * s], [-24 * s, y + 4 * s], [-19 * s, y + 7 * s]], '#ffffff');
+    cx.fillStyle = '#ffffff'; cx.beginPath(); cx.roundRect(-17 * s, y - 3.5 * s, 34 * s, 7 * s, 3 * s); cx.fill(); cx.stroke();
+    circle(0, y, 2.6 * s, '#e8413a');
+  } else if (id === 'witch') {
+    const y = top + 4 * s;
+    cx.fillStyle = '#3a2a5a'; cx.beginPath(); cx.ellipse(0, y, 20 * s, 4.5 * s, 0, 0, Math.PI * 2); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.moveTo(-10 * s, y - 1 * s); cx.lineTo(10 * s, y - 1 * s); cx.quadraticCurveTo(4 * s, y - 14 * s, 13 * s, y - 26 * s); cx.quadraticCurveTo(-4 * s, y - 17 * s, -10 * s, y - 1 * s); cx.closePath();
+    cx.fillStyle = '#4a3a7a'; cx.fill(); cx.stroke();
+    cx.fillStyle = '#ff9a2a'; cx.fillRect(-9 * s, y - 5.5 * s, 18 * s, 3.5 * s);
   } else if (id === 'crown') {
     const y = top + 4 * s, w = 12 * s;
     cx.beginPath(); cx.moveTo(-w, y); cx.lineTo(-w, y - 9 * s); cx.lineTo(-w / 2, y - 4 * s); cx.lineTo(0, y - 13 * s); cx.lineTo(w / 2, y - 4 * s); cx.lineTo(w, y - 9 * s); cx.lineTo(w, y); cx.closePath();
@@ -1347,6 +1569,7 @@ function drawProj(p) {
 }
 function drawBossStuff() {
   if (!boss) return;
+  if (boss.p2 && !boss.dying) { const pl = .5 + .5 * Math.sin(t * 8); cx.globalAlpha = .14 + .12 * pl; circle(boss.x, boss.y + Math.sin(t * 2) * 6, 96 + pl * 8, '#ff3a3a'); cx.globalAlpha = 1; }
   drawBoss(boss);
   for (const p of proj) drawProj(p);
   for (const p of pstars) {
@@ -1407,7 +1630,7 @@ function tag(text, x, y, align, c = '#ffffff') {
 function hud() {
   const list = [...ITEMS.filter(d => d.time && eff[d.id] > 0).map(d => [d.id, eff[d.id] / d.time]), ...(shield ? [['heart', 1]] : []), ...(petGuard ? [['neko', 1]] : [])];
   if (MODE() === 'time') tag(`のこり ${Math.ceil(timeLeft)} 秒`, 12, 74, 'left', timeLeft < 10 && Math.sin(t * 10) > 0 ? '#ff8a66' : '#ffffff');
-  if (gh && !ghPassed && gh.d > dist && !(boss && !boss.dying)) tag(`ベストまで あと ${Math.ceil((gh.d - dist) / 20)}`, W - 12, H - 24, 'right');
+  if (gh && !ghPassed && gh.d > dist && !(boss && !boss.dying)) tag(`${gh.friend ? gh.n : 'ベスト'}まで あと ${Math.ceil((gh.d - dist) / 20)}`, W - 12, H - 24, 'right');
   list.forEach(([k, f], i) => {
     const x = 30 + i * 46, y = 30;
     cx.fillStyle = 'rgba(20,10,30,.45)'; cx.beginPath(); cx.arc(x, y, 19, 0, Math.PI * 2); cx.fill();
@@ -1425,6 +1648,7 @@ function drawGhost() {
   cx = gcv.getContext('2d'); cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, 160, 160); cx.setTransform(2, 0, 0, 2, 80, 80);
   body(gc, gc.r, gc.r, gc.r, false, false);
   cx = old; cx.globalAlpha = .4; cx.drawImage(gcv, P.x - 40, GY - gc.r - h - 40, 80, 80); cx.globalAlpha = 1;
+  if (gh.friend) { cx.font = '800 12px "M PLUS Rounded 1c", system-ui, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(30,15,40,.65)'; cx.fillText(gh.n, P.x, GY - gc.r * 2 - h - 8); }
 }
 function drawFlag() {
   if (!gh || st !== 'play') return;
@@ -1432,7 +1656,7 @@ function drawFlag() {
   if (fx < -60 || fx > W + 60) return;
   cx.strokeStyle = '#6b4a2a'; cx.lineWidth = 4; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(fx, GY + 2); cx.lineTo(fx, GY - 86); cx.stroke();
   poly([[fx + 2, GY - 86], [fx + 58, GY - 74], [fx + 2, GY - 60]], '#ff5a8a');
-  cx.fillStyle = '#ffffff'; cx.font = '800 12px "M PLUS Rounded 1c", system-ui, sans-serif'; cx.textAlign = 'center'; cx.fillText('ベスト', fx + 22, GY - 69);
+  cx.fillStyle = '#ffffff'; cx.font = '800 12px "M PLUS Rounded 1c", system-ui, sans-serif'; cx.textAlign = 'center'; cx.fillText(gh.friend ? gh.n.slice(0, 4) : 'ベスト', fx + 24, GY - 69);
 }
 
 function drawPlayer() {
@@ -1471,6 +1695,7 @@ function draw() {
     cx.fillStyle = '#fff6b0'; star(c.x - 2, y - 2, 6, t * 2); cx.fill();
   }
   for (const it of items) drawItem(it);
+  for (const g of gims) drawGim(g);
   for (const o of obs) drawObs(o, S);
   drawBossStuff();
   drawGhost();
@@ -1478,6 +1703,7 @@ function draw() {
   drawPlayer();
   for (const p of parts) { cx.globalAlpha = Math.max(0, p.l / p.m); circle(p.x, p.y, p.r, p.c); }
   cx.globalAlpha = 1;
+  drawStorm();
   cx.restore();
 
   if (fade > 0) { cx.globalAlpha = fade; cx.fillStyle = '#fff'; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; }
@@ -1523,12 +1749,13 @@ function draw() {
       cx.font = `800 40px ${f}`; cx.fillText(tutNext() ? 'タップで練習スタート' : 'タップでスタート', W / 2, H * .36);
       cx.font = `500 18px ${f}`; cx.fillText(`${CHARS[ci].name} で ステージ ${s0 + 1}「${S.name}」から`, W / 2, H * .36 + 36);
       cx.fillText(`むずかしさ：${DF().name}　モード：${MODES[mi].name}`, W / 2, H * .36 + 62);
-      if (EV) { cx.font = `800 18px ${f}`; cx.fillStyle = S.dark ? '#ffd23f' : '#e8413a'; cx.fillText(EV === 'xmas' ? 'メリークリスマス！期間限定のきせかえがあるよ' : 'あけましておめでとう！期間限定のきせかえがあるよ', W / 2, H * .36 + 92); }
+      const vs = gh && gh.friend, sub = vs ? `ともだち「${gh.n}」（${gh.s} 点）のゴーストと勝負！` : EV ? `${EVENTS[EV].hello}期間限定のきせかえがあるよ` : '';
+      if (sub) { cx.font = `800 18px ${f}`; cx.fillStyle = S.dark ? '#ffd23f' : '#e8413a'; cx.fillText(sub, W / 2, H * .36 + 92); }
     } else {
       cx.font = `800 44px ${f}`; cx.fillText(endBy === 'time' ? 'タイムアップ！' : 'ざんねん！', W / 2, H * .28);
       cx.font = `800 26px ${f}`; cx.fillText(`スコア ${score}　ほし ${stars}`, W / 2, H * .28 + 44);
       if (score >= best && score > 0) { cx.fillStyle = S.dark ? '#ffd23f' : '#ff5a36'; cx.fillText('ベスト更新！', W / 2, H * .28 + 80); cx.fillStyle = C.text; }
-      const msg = rankMsg || recMsg;
+      const msg = vsMsg || rankMsg || recMsg;
       if (msg) { cx.font = `800 18px ${f}`; cx.fillText(msg, W / 2, H * .28 + 108); }
       if (t - overAt > .5) { cx.font = `500 18px ${f}`; cx.fillText('タップでもう一回', W / 2, H * .28 + (msg ? 140 : 114)); }
     }
@@ -1585,7 +1812,9 @@ function award(id) {
   checkUnlocks();
 }
 function scoreMissions() { for (const [n, id] of SCORE_MISSIONS) if (score >= n && !done.has(id)) award(id); }
-const isOpen = c => !c.lock || unlocked.has(c.id) || c.lock.ok();
+const ownChars = loadSet('mochiChars');
+let charN = {}; try { charN = JSON.parse(load('mochiCharN') || '{}') || {}; } catch (e) {}
+const isOpen = c => c.price ? ownChars.has(c.id) : !c.lock || unlocked.has(c.id) || c.lock.ok();
 function checkUnlocks(quiet) {
   let changed = false;
   for (const c of CHARS) if (c.lock && !unlocked.has(c.id) && c.lock.ok()) {
@@ -1622,7 +1851,7 @@ function renderHats() {
       curHat = h.id; save('mochiHat', h.id); renderHats(); renderChars();
     });
   });
-  renderPets();
+  renderPets(); renderChars();
 }
 
 // ---- おとも ----
@@ -1663,19 +1892,13 @@ const DAILY = [
   { t: '1回で 500 点とる',         ok: () => score >= 500 }
 ];
 // イベント中は限定のお題になって、もらえる星が 2 倍
-const EV_DAILY = {
-  xmas: [
-    { t: 'クリスマス限定：1回で星を 25 個とる', ok: () => stars >= 25 },
-    { t: 'クリスマス限定：1回で 400 点とる',    ok: () => score >= 400 },
-    { t: 'クリスマス限定：ボスを 1 体たおす',   ok: () => runBoss >= 1 }],
-  newyear: [
-    { t: 'お正月限定：1回で星を 25 個とる',        ok: () => stars >= 25 },
-    { t: 'お正月限定：1回で 400 点とる',           ok: () => score >= 400 },
-    { t: 'お正月限定：1回でアイテムを 3 個とる',   ok: () => runItems >= 3 }]
-};
+const EV_DAILY = EV ? [
+  { t: `${EVENTS[EV].name}限定：1回で星を 25 個とる`, ok: () => stars >= 25 },
+  { t: `${EVENTS[EV].name}限定：1回で 400 点とる`,    ok: () => score >= 400 },
+  { t: `${EVENTS[EV].name}限定：ボスを 1 体たおす`,   ok: () => runBoss >= 1 }] : null;
 const reward = () => DAILY_REWARD * (EV ? 2 : 1);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
-const daily = () => { const d = new Date(), L = EV ? EV_DAILY[EV] : DAILY; return L[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % L.length]; };
+const daily = () => { const d = new Date(), L = EV ? EV_DAILY : DAILY; return L[Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) % L.length]; };
 let dailyDone = load('mochiDaily') === today();
 function renderDaily() {
   const d = daily();
@@ -1688,6 +1911,49 @@ function checkDaily() {
   wallet += reward(); save('mochiWallet', wallet);
   toast(`今日のお題クリア！ ★+${reward()}`); chime(); track('daily', '今日のお題をクリアした回数');
   renderDaily(); renderHats();
+}
+
+// ---- 今週のチャレンジ（月曜にかわる） ----
+const WEEKLY = [
+  { t: 'むずかしい で 800 点とる',               ok: () => DF().id === 'hard' && score >= 800 },
+  { t: 'ステージ 3「ゆきやま」までたどり着く',   ok: () => stg >= 2 && stg > s0 && MODE() !== 'rush' },
+  { t: '1回で星を 50 個とる',                    ok: () => stars >= 50 },
+  { t: 'タイムアタックで 600 点とる',            ok: () => MODE() === 'time' && score >= 600 },
+  { t: 'ボスラッシュでボスを 3 体たおす',        ok: () => MODE() === 'rush' && runBoss >= 3 },
+  { t: '1回でばねに 5 回のる',                   ok: () => runSpring >= 5 },
+  { t: '1回でボスを 2 体たおす',                 ok: () => runBoss >= 2 && MODE() !== 'rush' },
+  { t: 'ワープを 1 回つかう',                    ok: () => runWarp >= 1 }
+];
+const WEEKLY_REWARD = 100;
+const weekly = () => { const d = new Date(); return WEEKLY[Math.floor((Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5) + 3) / 7) % WEEKLY.length]; };
+let weeklyDone = load('mochiWeekly') === isoWeek();
+function renderWeekly() {
+  document.getElementById('weekly').innerHTML = weeklyDone ? `クリアずみ！（${weekly().t}）来週もお楽しみに` : `${weekly().t}　<b>★+${WEEKLY_REWARD}</b>`;
+}
+function checkWeekly() {
+  if (weeklyDone || st !== 'play' || !weekly().ok()) return;
+  weeklyDone = true; save('mochiWeekly', isoWeek());
+  wallet += WEEKLY_REWARD; save('mochiWallet', wallet);
+  toast(`今週のチャレンジクリア！ ★+${WEEKLY_REWARD}`); chime(); track('weekly', '今週のチャレンジをクリアした回数');
+  renderWeekly(); renderHats();
+}
+
+// ---- ログインボーナス（毎日はじめて開いたとき。続けるほどふえる） ----
+let loginN = 1;
+const loginGain = n => Math.min(50, 10 + (n - 1) * 5);
+function loginBonus() {
+  let L = {}; try { L = JSON.parse(load('mochiLogin') || '{}') || {}; } catch (e) {}
+  const td = today(), y = new Date(); y.setDate(y.getDate() - 1);
+  const yd = `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}`;
+  if (L.d === td) loginN = Math.max(1, +L.n || 1);
+  else {
+    loginN = L.d === yd ? (+L.n || 0) + 1 : 1;
+    const gain = loginGain(loginN);
+    wallet += gain; save('mochiWallet', wallet); save('mochiLogin', JSON.stringify({ d: td, n: loginN }));
+    setTimeout(() => { toast(`ログインボーナス！ ★+${gain}（${loginN} 日連続）`); chime(); }, 600);
+    track('login', 'ログインボーナスをもらった回数');
+  }
+  document.getElementById('login').textContent = `ログインボーナス：${loginN} 日連続（あしたは ★+${loginGain(loginN + 1)}）`;
 }
 
 // ---- じぶんの記録 TOP5（この端末だけ） ----
@@ -1742,19 +2008,80 @@ function makeCard() {
   } finally { cx = old; }
   return c;
 }
-// その場で画像ファイルにする（待ち時間なし。スマホの共有画面を出せるように）
-function cardFile() {
-  const bin = atob(makeCard().toDataURL('image/png').split(',')[1]), u8 = new Uint8Array(bin.length);
+// 画像をファイルにする（待ち時間なし。スマホの共有画面を出せるように）
+function dataFile(url) {
+  const bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   return new File([u8], 'mochi-jump.png', { type: 'image/png' });
 }
-function saveCard() {
+const cardFile = () => dataFile(makeCard().toDataURL('image/png'));
+const TITLES = [[0, 'みならいもち'], [3, 'ジャンプのたまご'], [6, 'ぴょんぴょん名人'], [10, 'そらとぶもち'], [14, 'でんせつのもち']];
+const myTitle = () => TITLES.filter(([n]) => done.size >= n).pop()[1];
+function makeProfile() {
+  const c = document.createElement('canvas'); c.width = c.height = 1080;
+  const old = cx, f = '"M PLUS Rounded 1c", system-ui, sans-serif';
+  const fav = CHARS.reduce((a, b) => (charN[b.id] || 0) > (charN[a.id] || 0) ? b : a, CHARS[ci]);
+  const name = String(load('mochiName') || '').trim().slice(0, 10) || 'ななしのもち';
+  cx = c.getContext('2d'); cx.setTransform(1.5, 0, 0, 1.5, 0, 0);
   try {
-    const a = document.createElement('a'); a.href = makeCard().toDataURL('image/png'); a.download = 'mochi-jump.png';
-    document.body.append(a); a.click(); a.remove(); toast('記録の画像をつくりました');
-  } catch (e) { toast('この画面では画像を保存できませんでした'); }
+    const g = cx.createLinearGradient(0, 0, 720, 720); g.addColorStop(0, '#ffd9e6'); g.addColorStop(1, '#ffe6cf'); cx.fillStyle = g; cx.fillRect(0, 0, 720, 720);
+    cx.globalAlpha = .6; for (let i = 0; i < 40; i++) circle(hash(i) * 720, hash(i + 9) * 720, 2 + hash(i + 4) * 4, '#ffffff'); cx.globalAlpha = 1;
+    cx.fillStyle = '#fffaf4'; cx.beginPath(); cx.roundRect(30, 30, 660, 660, 40); cx.fill(); cx.strokeStyle = '#3b2216'; cx.lineWidth = 6; cx.stroke();
+    cx.textAlign = 'center'; cx.fillStyle = '#86553f'; cx.font = `800 24px ${f}`; cx.fillText('もちジャンプ プロフィール', 360, 88);
+    cx.fillStyle = '#3b2216'; cx.font = `800 ${name.length > 7 ? 42 : 52}px ${f}`; cx.fillText(name, 360, 156);
+    cx.font = `800 24px ${f}`; const tt = myTitle(), tw = cx.measureText(tt).width + 40;
+    cx.fillStyle = '#ff5a36'; cx.beginPath(); cx.roundRect(360 - tw / 2, 180, tw, 40, 20); cx.fill(); cx.fillStyle = '#ffffff'; cx.fillText(tt, 360, 208);
+    cx.globalAlpha = .2; ell(190, 468, 74, 10, '#000'); cx.globalAlpha = 1;
+    cx.save(); cx.translate(190, 395); const k = 70 / fav.r; cx.scale(k, k); dressed(fav, fav.r, fav.r, fav.r, false, false, curHat); cx.restore();
+    if (curPet !== 'none') drawPet(curPet, 82, curPet === 'fairy' ? 320 : 450, 2);
+    cx.fillStyle = '#86553f'; cx.font = `500 18px ${f}`; cx.fillText('いちばん遊んだキャラ', 190, 512); cx.fillStyle = '#3b2216'; cx.font = `800 24px ${f}`; cx.fillText(fav.name, 190, 544);
+    const rows = [['ベスト', best], ['ミッション', `${done.size} / ${MISSIONS.length}`], ['図鑑', `${ZUKAN.filter(z => zk.has(z.id)).length} / ${ZUKAN.length}`], ['きせかえ', `${ownHats.size - 1} こ`], ['連続ログイン', `${loginN} 日`]];
+    rows.forEach(([a, b], i) => { const y = 290 + i * 56; cx.textAlign = 'left'; cx.fillStyle = '#86553f'; cx.font = `500 22px ${f}`; cx.fillText(a, 360, y); cx.textAlign = 'right'; cx.fillStyle = '#ff5a36'; cx.font = `800 28px ${f}`; cx.fillText(String(b), 650, y); });
+    cx.textAlign = 'center'; cx.fillStyle = '#3b2216'; cx.font = `800 30px ${f}`; cx.fillText('いっしょにあそぼう！', 360, 640);
+  } finally { cx = old; }
+  return c;
+}
+// 画像を画面に出す（長押しで保存、シェアもできる）
+const imgDlg = document.getElementById('imgdlg'), imgEl = document.getElementById('imgdlg-img');
+let dlgFile = null, dlgText = '';
+function showImg(canvas, alt, text) {
+  try {
+    const url = canvas.toDataURL('image/png'); imgEl.src = url; imgEl.alt = alt; dlgFile = dataFile(url); dlgText = text;
+    if (st === 'play') paused = true;
+    if (!imgDlg.open) { try { imgDlg.showModal(); } catch (e) { imgDlg.setAttribute('open', ''); } }
+  } catch (e) { toast('この画面では画像を作れませんでした'); }
+}
+document.getElementById('imgdlg-close').addEventListener('click', () => { imgDlg.open && imgDlg.close?.(); imgDlg.removeAttribute('open'); });
+document.getElementById('imgdlg-share').addEventListener('click', async () => {
+  const text = SHARE_URL ? `${dlgText}\n${SHARE_URL}` : dlgText;
+  try {
+    if (dlgFile && navigator.canShare?.({ files: [dlgFile] })) { await navigator.share({ files: [dlgFile], title: 'もちジャンプ', text }); return; }
+    if (navigator.share) { await navigator.share({ title: 'もちジャンプ', text }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text); toast('シェア用の文をコピーしました'); } catch (e) { toast('この画面ではシェアできませんでした'); }
+});
+function saveCard() {
+  const sc = st === 'over' && score > 0 ? score : best;
+  showImg(makeCard(), '記録の画像', sc > 0 ? `もちジャンプで ${sc} 点とったよ！これをこえられる？` : 'もちジャンプであそんでるよ！');
 }
 document.getElementById('saveimg').addEventListener('click', saveCard);
+document.getElementById('profBtn').addEventListener('click', () => { track('profile', 'プロフィールカードを作った回数'); showImg(makeProfile(), 'プロフィールカード', `もちジャンプの「${myTitle()}」になったよ！`); });
+// ゴーストを友だちに送る（URL に動きをつめこむ）
+function ghostLink() {
+  const g = ghosts[gkey()];
+  if (!g || !SHARE_URL) return null;
+  let bin = ''; for (const v of g.y.slice(0, 1500)) bin += String.fromCharCode(clampI(v / 2, 0, 255));
+  const q = new URLSearchParams({ vs: '1', n: String(load('mochiName') || '').slice(0, 10), s: g.s, d: g.d, c: g.c, f: DIFFS[di].id, o: s0, y: btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') });
+  return `${SHARE_URL}?${q}`;
+}
+document.getElementById('ghostBtn').addEventListener('click', async () => {
+  const url = ghostLink();
+  if (!url) { toast(`「${DF().name}・ステージ ${s0 + 1} から」のゴーストがまだありません。ノーマルモードで遊んでね`); return; }
+  const text = `もちジャンプで ${ghosts[gkey()].s} 点！わたしのゴーストと勝負しよう`;
+  track('ghost', 'ゴーストを送った回数');
+  try { if (navigator.share) { await navigator.share({ title: 'もちジャンプ', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('ゴーストのURLをコピーしました。友だちに送ってね'); } catch (e) { toast('この画面では送れませんでした'); }
+});
 async function share() {
   if (st === 'play') paused = true;
   track('share', 'シェアボタンが押された回数');
@@ -1781,7 +2108,8 @@ const ZUKAN = [
     .map(([k, name, s]) => ({ id: 'o:' + k, name, s, at: STAGES.filter(S => S.ground.includes(k)).map(S => S.name).join('、') })),
   ...STAGES.map((S, s) => ({ id: 'f:' + S.fly, name: FLY_NAME[S.fly], s, at: `${S.name}の空` })),
   ...BOSSES.map((B, i) => ({ id: 'b:' + B.id, name: B.name, s: i, at: `ステージ ${i + 1} のボス` })),
-  ...ITEMS.map(d => ({ id: 'i:' + d.id, name: d.name, s: 0, at: 'アイテム' }))
+  ...ITEMS.map(d => ({ id: 'i:' + d.id, name: d.name, s: 0, at: 'アイテム' })),
+  ...[['spring', 'ばね'], ['plat', 'うごく床'], ['warp', 'ワープ']].map(([k, name]) => ({ id: 'g:' + k, name, s: 0, at: 'しかけ' }))
 ];
 const zk = loadSet('mochiZukan');
 let zkDirty = false;
@@ -1801,6 +2129,7 @@ function zkIcon(z) {
   if (kind === 'o') { const [w, h] = SIZE[k], sc = Math.min(1, 84 / (w + 16), 62 / (h + 14)); cx.translate(50, 70); cx.scale(sc, sc); cx.translate(0, -GY); drawObs({ k, x: -w / 2, y: GY - h, w, h }, STAGES[z.s]); }
   else if (kind === 'f') { cx.translate(50, 42); cx.scale(1.3, 1.3); drawFly({ f: k, x: -17, y: -13, w: 34, h: 26, ph: -t * 5 }); }
   else if (kind === 'b') { cx.translate(50, 48); cx.scale(.32, .32); drawBoss({ i: z.s, x: 0, y: 0, toss: 0, hit: 0, dying: 0 }); }
+  else if (kind === 'g') { cx.translate(50, 66); cx.translate(0, -GY); drawGim(k === 'spring' ? { k, x: -18 } : k === 'plat' ? { k, x: -45, w: 90, h: 14, y0: GY - 36, ph: -t * 2 } : { k, x: 0, y: GY - 28 }); }
   else itemIcon(k, 50, 40, 20);
 }
 function renderZukan() {
@@ -1835,17 +2164,26 @@ function toTitle() { if (st !== 'play') { st = 'title'; banner = null; reset(); 
 function renderChars() {
   if (!isOpen(CHARS[ci])) ci = 0;
   charsEl.innerHTML = CHARS.map((c, i) => {
-    const open = isOpen(c);
-    return `<button type="button" class="ch" id="ch-${c.id}" aria-pressed="${i === ci}" ${open ? '' : 'disabled'}><canvas width="104" height="104"></canvas>`
-      + (open ? `<span>${c.name}<small>${c.desc}</small></span>` : `<span>？？？<small>ひみつキャラ。${c.lock.t}と使える</small></span>`) + '</button>';
+    const open = isOpen(c), buy = c.price && !open, need = c.price - wallet;
+    const txt = open ? `<span>${c.name}<small>${c.desc}</small></span>`
+      : buy ? `<span>${c.name}<small>${need > 0 ? `★${c.price}（あと ${need} 個）` : `★${c.price} で買う`}。${c.desc}</small></span>`
+      : `<span>？？？<small>ひみつキャラ。${c.lock.t}と使える</small></span>`;
+    return `<button type="button" class="ch" id="ch-${c.id}" aria-pressed="${i === ci}" ${open || (buy && need <= 0) ? '' : 'disabled'}><canvas width="104" height="104"></canvas>${txt}</button>`;
   }).join('');
   charsEl.querySelectorAll('button').forEach((b, i) => {
-    const pc = b.querySelector('canvas'), old = cx;
+    const c = CHARS[i], pc = b.querySelector('canvas'), old = cx;
     cx = pc.getContext('2d'); cx.setTransform(2, 0, 0, 2, 0, 0); cx.translate(26, 28);
-    if (!isOpen(CHARS[i])) cx.globalAlpha = .25;
-    const r = CHARS[i].r * .85; dressed(CHARS[i], r, r, r, false, false, curHat);
+    if (!isOpen(c)) cx.globalAlpha = c.price ? .55 : .25;
+    const r = c.r * .85; dressed(c, r, r, r, false, false, curHat);
     cx.globalAlpha = 1; cx = old;
-    b.addEventListener('click', () => { ci = i; save('mochiChar', CHARS[i].id); renderHats(); charsEl.querySelectorAll('button').forEach((x, j) => x.setAttribute('aria-pressed', j === ci)); toTitle(); });
+    b.addEventListener('click', () => {
+      if (c.price && !ownChars.has(c.id)) {
+        if (wallet < c.price) return;
+        wallet -= c.price; ownChars.add(c.id); save('mochiWallet', wallet); save('mochiChars', JSON.stringify([...ownChars]));
+        toast(`「${c.name}」がなかまになった！`); chime(); track('char-' + c.id, `キャラ「${c.name}」を買った回数`);
+      }
+      ci = i; save('mochiChar', c.id); renderHats(); toTitle();
+    });
   });
 }
 function renderItems() {
@@ -1908,7 +2246,7 @@ async function render() {
 }
 
 async function initRank() {
-  document.getElementById('saveimg').hidden = true; // この画面ではファイルを保存できないので、画像はシェアボタンから
+  document.getElementById('ghostBtn').hidden = true; // ゴーストの URL は公開サイトだけで作れる
   const c = window.claude;
   if (!c?.use) { rkSt.textContent = 'ランキングは claude.ai でこのページを開いたときに使えます。'; return; }
   const timer = setTimeout(() => { if (!loaded) rkSt.textContent = 'ランキングにまだつながりません。少し待ってください。'; }, 10000);
@@ -1978,8 +2316,17 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && st 
 if (matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600) enterPlay(false);
 // ---- アップデート情報 ----
 // 更新したら VERSION を上げて、NEWS の先頭に書き足す。前と違う版を開いた人に一度だけ表示される。
-const VERSION = '1.4';
+const VERSION = '1.6';
 const NEWS = [
+  { v: '1.6', d: '2026年12月17日', short: 'ログインボーナス、しかけ、新キャラなど', items: [
+    'ログインボーナスを追加。毎日開くと星がもらえて、続けるほどふえます。',
+    '「今週のチャレンジ」を追加。クリアすると星が 100 個もらえます。',
+    'ステージに「ばね」「うごく床」「ワープ」のしかけと、ときどき雨とかみなりが来るようにしました。',
+    '星で買えるキャラ「ペンギン」（空中で急降下）と「ことり」（空中でふわっと止まれる）が登場。',
+    'ボスは体力が半分になると「本気モード」に。むずかしいでは はじめから本気です。',
+    'バレンタイン、ひなまつり、夏まつり、ハロウィンのイベントを追加。それぞれ限定のきせかえがあります。',
+    '称号つきの「プロフィールカード」を作れるようにしました。',
+    '記録の画像は画面に出るので、長押しで保存できます。'] },
   { v: '1.4', d: '2026年12月17日', short: 'イベント、新ステージ、おとも、図鑑など', items: [
     'クリスマスとお正月のイベント。期間限定のきせかえ「サンタぼうし」「かがみもち」と、星が 2 倍もらえる限定のお題があります。',
     'むずかしさを「かんたん・ふつう・むずかしい」からえらべるようにしました。',
@@ -2017,7 +2364,7 @@ const verBtn = document.getElementById('ver'); verBtn.textContent = `ver ${VERSI
 document.getElementById('padver').textContent = `ver ${VERSION}（むずかしさ・モード・きせかえはメニューから）`;
 
 addEventListener('keydown', e => {
-  if (news.open) return;
+  if (news.open || imgDlg.open) return;
   if (e.target.closest?.('input, textarea, select')) return;
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
     if (e.target.tagName === 'BUTTON' && e.code === 'Space') return;
@@ -2043,6 +2390,7 @@ function start(d) {
     if (d.ci >= 0 && d.ci < CHARS.length) ci = d.ci;
     if (d.s0 >= 0 && d.s0 <= reached) s0 = d.s0;
   }
+  loginBonus(); renderWeekly(); document.getElementById('mytitle').textContent = myTitle();
   seedZukan(); checkUnlocks(true); renderChars(); renderStages(); renderOpts(); renderItems(); renderMissions(); renderRecs(); renderHats(); renderDaily(); renderZukan(); fit(); reset(); requestAnimationFrame(loop);
   if (load('mochiSeen') !== VERSION) openNews();
   initRank();
