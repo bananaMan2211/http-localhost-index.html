@@ -1908,6 +1908,7 @@ async function render() {
 }
 
 async function initRank() {
+  document.getElementById('saveimg').hidden = true; // この画面ではファイルを保存できないので、画像はシェアボタンから
   const c = window.claude;
   if (!c?.use) { rkSt.textContent = 'ランキングは claude.ai でこのページを開いたときに使えます。'; return; }
   const timer = setTimeout(() => { if (!loaded) rkSt.textContent = 'ランキングにまだつながりません。少し待ってください。'; }, 10000);
