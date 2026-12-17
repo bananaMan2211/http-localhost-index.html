@@ -199,8 +199,8 @@ body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(i
     </div>
 
     <div id="pad" aria-hidden="true">
-      <b>タップでジャンプ</b>
-      <span>画面のどこをタップしてもOK。空中でもう一回で 2 段ジャンプ。</span>
+      <b id="padB">タップでジャンプ</b>
+      <span id="padS">画面のどこをタップしてもOK。空中でもう一回で 2 段ジャンプ。</span>
       <span class="daily-pad" id="dailyPad"></span>
       <span class="row"><button id="bgm2" type="button" aria-pressed="true">BGM オン</button><button id="snd2" type="button" aria-pressed="true">効果音 オン</button><button id="share2" type="button">シェア</button><button id="clip2" type="button" hidden>動画</button></span>
       <small id="padver"></small>
@@ -2727,7 +2727,8 @@ function renderOpts() {
     el.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => { choose(i); renderOpts(); toTitle(); }));
   };
   mk(diffsEl, DIFFS, di, 'df', i => { di = i; save('mochiDiff', DIFFS[i].id); });
-  mk(modesEl, MODES, mi, 'md', i => { mi = i; save('mochiMode', MODES[i].id); });
+  mk(modesEl, MODES, mi, 'md', i => { mi = i; save('mochiMode', MODES[i].id); padHint(); });
+  padHint();
 }
 document.getElementById('tutBtn').addEventListener('click', () => { wantTut = true; mi = 0; save('mochiMode', 'normal'); renderOpts(); toTitle(); toast('次のゲームは練習から始まります'); });
 
@@ -2860,6 +2861,14 @@ async function submit(sc, stz, sg, ch) {
   posting = false;
 }
 
+// スマホの下の案内（ふたりのときは左右を出す）
+function padHint() {
+  const b = document.getElementById('padB'), sp = document.getElementById('padS');
+  if (!b || !sp) return;
+  b.textContent = duo() ? '左が 1P、右が 2P' : 'タップでジャンプ';
+  sp.textContent = duo() ? '画面の左半分をタップすると 1P、右半分をタップすると 2P がジャンプ。' : '画面のどこをタップしてもOK。空中でもう一回で 2 段ジャンプ。';
+}
+
 // ---- 入力 ----
 const playEl = document.getElementById('play'), pad = document.getElementById('pad'), snd2 = document.getElementById('snd2');
 const isPlay = () => document.body.classList.contains('play');
@@ -2893,8 +2902,10 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && st 
 if (matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600) enterPlay(false);
 // ---- アップデート情報 ----
 // 更新したら VERSION を上げて、NEWS の先頭に書き足す。前と違う版を開いた人に一度だけ表示される。
-const VERSION = '1.7';
+const VERSION = '1.7.1';
 const NEWS = [
+  { v: '1.7.1', d: '2026年12月17日', short: 'こまかい調整', items: [
+    'ふたりであそぶとき、スマホの画面に「左が 1P、右が 2P」と出るようにしました。'] },
   { v: '1.7', d: '2026年12月17日', short: '新ステージ「うみのそこ」、ふたりであそぶ、ふくびきなど', items: [
     '新ステージ 7「うみのそこ」を追加。水の中ではタップで泳ぐ。ボスはタコ大王。',
     'さいごのボスをたおすと、ひみつのボスが出てくるかも。たおすと特別なきせかえがもらえます。',
