@@ -2821,6 +2821,7 @@ async function render() {
 
 async function initRank() {
   document.getElementById('ghostBtn').hidden = true; // ゴーストの URL は公開サイトだけで作れる
+  REC.ok = false; recClear(); showClip(); // この画面では動画のファイルを渡せないので、動画きろくは公開サイトだけ
   const c = window.claude;
   if (!c?.use) { rkSt.textContent = 'ランキングは claude.ai でこのページを開いたときに使えます。'; return; }
   const timer = setTimeout(() => { if (!loaded) rkSt.textContent = 'ランキングにまだつながりません。少し待ってください。'; }, 10000);
