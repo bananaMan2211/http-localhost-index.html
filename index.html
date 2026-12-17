@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>もちジャンプ</title>
-<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげなどのキャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざん、そらのおしろ、うみのそこの7ステージを走りながら障害物をよけて星を集める。各ステージの最後にはボスが登場し、光るほしで反撃してたおす。むずかしさ（かんたん・ふつう・むずかしい）とモード（ノーマル、60秒のタイムアタック、ボスラッシュ、毎日同じコースで競うきょうのコース、1つの画面で2人で遊ぶふたりであそぶ）をえらべる。星で引くふくびき、家具をかざるもちのおへや、キャラのレベル、コンボ、ひみつのボス、プレイ動画の保存もある。はじめての人むけのジャンプの練習、ベスト記録のゴースト、いっしょに走るおとも、星で買えるきせかえ、クリスマスとお正月の期間限定イベント、出会った敵がのる図鑑、記録の画像つきシェア、みんなのランキングもある。ステージごとのBGMとボス戦の曲が流れる。スマホでは全画面モードで、どこをタップしてもジャンプできる。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
+<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげなどのキャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざん、そらのおしろ、うみのそこ、おかしの国、すなのいせき、ふわふわジャンプのうちゅうの10ステージを走りながら障害物をよけて星を集める。各ステージの最後にはボスが登場し、ころがる玉、はねる玉、空から落ちる玉、しょうげきは、ビームなどの攻撃をよけて、光るほしで反撃してたおす。むずかしさ（かんたん・ふつう・むずかしい）とモード（ノーマル、60秒のタイムアタック、ボスラッシュ、毎日同じコースで競うきょうのコース、1つの画面で2人で遊ぶふたりであそぶ）をえらべる。星で引くふくびき、家具をかざるもちのおへや、キャラのレベル、コンボ、ひみつのボス、プレイ動画の保存もある。はじめての人むけのジャンプの練習、ベスト記録のゴースト、いっしょに走るおとも、星で買えるきせかえ、クリスマスとお正月の期間限定イベント、出会った敵がのる図鑑、記録の画像つきシェア、みんなのランキングもある。ステージごとのBGMとボス戦の曲が流れる。スマホでは全画面モードで、どこをタップしてもジャンプできる。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
@@ -275,7 +275,7 @@ body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(i
 
   <section class="how">
     <div><h3>タップでジャンプ</h3><p>画面かボタンをタップ。パソコンならスペースキーか ↑ キー。空中でもう一回押すと 2 段ジャンプ。</p></div>
-    <div><h3>ステージの最後にボス</h3><p>300 点ぶん進むとボスが登場。投げてくるものをよけて、光るほしを取ると反撃！たおすと次のステージへ進み、次からはそこから始められる。</p></div>
+    <div><h3>ステージの最後にボス</h3><p>300 点ぶん進むとボスが登場。投げてくるものをよけて、光るほしを取ると反撃！たおすと次のステージへ進み、次からはそこから始められる。ビームは「ジャンプ！」と出たらジャンプ、「ジャンプしないで！」と出たらそのまま。「！」の印には空から落ちてくるよ。</p></div>
     <div><h3>むずかしさとモード</h3><p>かんたんはゆっくりでハートつき。タイムアタックは 60 秒で点を競う。ボスラッシュはボスが次々に出てくる。</p></div>
     <div><h3>空の敵はくぐる</h3><p>ハチやコウモリは空を飛んでいるので、ジャンプせずに下を通りぬけよう。星は 1 個 10 点。</p></div>
   </section>
@@ -347,7 +347,14 @@ const STAGES = [
     c: { s0:'#7fb2ff', s1:'#ffe6f4', orb:'#fff6c8', far:'#d9d0f7', mid:'#ffffff', near:'#efe9ff', tree:'#c4b8ee', trunk:'#c4b8ee', dirt:'#e6e0fa', dirt2:'#d3caf2', grass:'#ffffff', grass2:'#ddd5f6', cloud:'#ffffff', text:'#2a1d4a' } },
   // water=水の中（ゆっくり落ちて、タップで何回でも泳げる）
   { name: 'うみのそこ', ground: ['coral', 'shell', 'rock'], fly: 'fish', orb: null, oy: 0, deco: 'sea', wx: 'bubble', dark: false, water: true,
-    c: { s0:'#1f6fb8', s1:'#5fd0e6', orb:'#ffffff', far:'#3f8fc4', mid:'#2f7fa8', near:'#2a6f94', tree:'#3fae7a', trunk:'#2f8f62', dirt:'#f0d9a8', dirt2:'#e2c48a', grass:'#f6e6bf', grass2:'#e8d09c', cloud:'#bfeaff', text:'#0f2a44' } }
+    c: { s0:'#1f6fb8', s1:'#5fd0e6', orb:'#ffffff', far:'#3f8fc4', mid:'#2f7fa8', near:'#2a6f94', tree:'#3fae7a', trunk:'#2f8f62', dirt:'#f0d9a8', dirt2:'#e2c48a', grass:'#f6e6bf', grass2:'#e8d09c', cloud:'#bfeaff', text:'#0f2a44' } },
+  { name: 'おかしの国', ground: ['cane', 'cake', 'gummy'], fly: 'candy', orb: 'sun', oy: 84, deco: 'candy', wx: 'sprinkle', dark: false,
+    c: { s0:'#ff9ecf', s1:'#fff0d6', orb:'#fff6c8', far:'#ffc6e0', mid:'#c8f0e0', near:'#a8e6cf', tree:'#ff6aa8', trunk:'#ffffff', dirt:'#a86c48', dirt2:'#8f5a3a', grass:'#fff6fb', grass2:'#ffc6e0', cloud:'#ffffff', text:'#4a1f35' } },
+  { name: 'すなのいせき', ground: ['cactus', 'pillar', 'pot'], fly: 'beetle', orb: 'sun', oy: 70, deco: 'desert', wx: 'sand', dark: false,
+    c: { s0:'#ffb35a', s1:'#ffe9b8', orb:'#fff3c0', far:'#e8b878', mid:'#f0c98a', near:'#e6b46e', tree:'#4f9a4a', trunk:'#9a6a3a', dirt:'#d9a560', dirt2:'#c48e4a', grass:'#f2cf8a', grass2:'#dfb06a', cloud:'#fff4dc', text:'#3b2216' } },
+  // space=うちゅう（ふわっとゆっくり落ちる）
+  { name: 'うちゅう', ground: ['meteor', 'antenna', 'crystal'], fly: 'comet', orb: 'planet', oy: 90, deco: 'space', wx: 'stars', dark: true, space: true,
+    c: { s0:'#0b0a24', s1:'#2b1f5e', orb:'#ffb36b', far:'#3a3466', mid:'#5a5680', near:'#7a77a0', tree:'#7a77a0', trunk:'#7a77a0', dirt:'#9a97b8', dirt2:'#85829f', grass:'#bcb9d6', grass2:'#a29fc0', cloud:'#6b5fa8', text:'#f5edff' } }
 ];
 // アイテム: time=効き目の秒数（0 は使うまで続く） w=出やすさ
 const ITEMS = [
@@ -384,21 +391,27 @@ const HATS = [
 ];
 const DAILY_REWARD = 30;   // 今日のお題をクリアしたときにもらえる星（イベント中は 2 倍）
 // ボス: ステージの順。g=地面をころがる玉の色 a=空を飛ぶ玉の色 hy=浮かぶ高さ
+// atk=いつもの攻撃 atk2=本気モードでふえる攻撃
+//   roll=地面をころがる玉 air=空を飛ぶ玉 bounce=はねる玉 rain=空から落ちてきて地面をころがる
+//   wave=地面を走るしょうげきは zig=くねくね飛ぶ玉 beam=ビーム（下ならジャンプ、上ならジャンプしない）
 const BOSSES = [
-  { id: 'acorn',  name: 'ドングリ大王',     g: ['#8a5a23', '#e0b860'], a: ['#7a4a22', '#ffcf7a'], hy: 0 },
-  { id: 'shroom', name: 'おばけキノコ',     g: ['#e0453a', '#ffffff'], a: ['#a66bff', '#e2ccff'], hy: 0 },
-  { id: 'snow',   name: 'ゆきだるまキング', g: ['#f4f8ff', '#9cc6ee'], a: ['#8fd0ff', '#e6f6ff'], hy: 0 },
-  { id: 'ufo',    name: 'ギャラクシーUFO',  g: ['#9a5cff', '#e2ccff'], a: ['#4ae0ff', '#c9f6ff'], hy: -70 },
-  { id: 'magma',  name: 'マグマゴーレム',   g: ['#3b2420', '#ff6a2a'], a: ['#ff6a2a', '#ffd23f'], hy: 0 },
-  { id: 'dragon', name: 'てんくうドラゴン', g: ['#7fd8ff', '#ffffff'], a: ['#ffffff', '#bfeaff'], hy: -40 },
-  { id: 'octo',   name: 'タコ大王',         g: ['#7a3aa0', '#e8b8ff'], a: ['#3ac0ff', '#d8f6ff'], hy: -30 },
+  { id: 'acorn',  name: 'ドングリ大王',     g: ['#8a5a23', '#e0b860'], a: ['#7a4a22', '#ffcf7a'], hy: 0,   atk: ['roll', 'air'], atk2: ['bounce'] },
+  { id: 'shroom', name: 'おばけキノコ',     g: ['#e0453a', '#ffffff'], a: ['#a66bff', '#e2ccff'], hy: 0,   atk: ['roll', 'air'], atk2: ['rain'] },
+  { id: 'snow',   name: 'ゆきだるまキング', g: ['#f4f8ff', '#9cc6ee'], a: ['#8fd0ff', '#e6f6ff'], hy: 0,   atk: ['roll', 'air', 'bounce'], atk2: ['rain'] },
+  { id: 'ufo',    name: 'ギャラクシーUFO',  g: ['#9a5cff', '#e2ccff'], a: ['#4ae0ff', '#c9f6ff'], hy: -70, atk: ['roll', 'air', 'zig'], atk2: ['beam'] },
+  { id: 'magma',  name: 'マグマゴーレム',   g: ['#3b2420', '#ff6a2a'], a: ['#ff6a2a', '#ffd23f'], hy: 0,   atk: ['roll', 'air', 'wave'], atk2: ['rain'] },
+  { id: 'dragon', name: 'てんくうドラゴン', g: ['#7fd8ff', '#ffffff'], a: ['#ffffff', '#bfeaff'], hy: -40, atk: ['roll', 'air', 'zig'], atk2: ['beam', 'wave'] },
+  { id: 'octo',   name: 'タコ大王',         g: ['#7a3aa0', '#e8b8ff'], a: ['#3ac0ff', '#d8f6ff'], hy: -30, atk: ['roll', 'air', 'zig'], atk2: ['bounce', 'rain'] },
+  { id: 'cake',   name: 'ケーキまじん',     g: ['#ff6aa8', '#ffffff'], a: ['#ffd23f', '#fff6c8'], hy: 0,   atk: ['roll', 'air', 'bounce'], atk2: ['rain', 'zig'] },
+  { id: 'scorp',  name: 'サソリ大王',       g: ['#c0782a', '#ffd08a'], a: ['#9a4a20', '#ffb36b'], hy: 0,   atk: ['roll', 'wave', 'zig'], atk2: ['rain', 'bounce'] },
+  { id: 'robo',   name: 'メカもちロボ',     g: ['#8f98b8', '#ffe36b'], a: ['#4ae0ff', '#c9f6ff'], hy: -20, atk: ['air', 'beam', 'zig'], atk2: ['rain', 'wave', 'bounce'] },
   // secret=最後のボスをたおしたあとに出る、ひみつのボス
-  { id: 'yami',   name: 'やみもち',         g: ['#2a1a40', '#c06bff'], a: ['#ff4a8a', '#ffd1e3'], hy: -20, secret: true }
+  { id: 'yami',   name: 'やみもち',         g: ['#2a1a40', '#c06bff'], a: ['#ff4a8a', '#ffd1e3'], hy: -20, secret: true, atk: ['roll', 'air', 'bounce', 'zig'], atk2: ['rain', 'wave', 'beam'] }
 ];
 const SECRET = BOSSES.findIndex(b => b.secret);
 const BOSS_HP = 3;          // ボスの体力（後ろのステージほど少しずつふえる）
 const BOSS_POINT = 100;     // たおしたときの点（ステージ番号をかける）
-const SIZE = { burr:[44,40], rock:[62,32], post:[30,68], shroom:[46,46], log:[72,30], snowman:[40,60], ice:[54,38], crystal:[40,54], lava:[100,12], tower:[40,64], block:[52,38], coral:[44,56], shell:[50,30] };
+const SIZE = { burr:[44,40], rock:[62,32], post:[30,68], shroom:[46,46], log:[72,30], snowman:[40,60], ice:[54,38], crystal:[40,54], lava:[100,12], tower:[40,64], block:[52,38], coral:[44,56], shell:[50,30], cane:[30,66], cake:[48,44], gummy:[40,46], cactus:[38,62], pillar:[40,56], pot:[42,40], meteor:[54,40], antenna:[40,62] };
 // むずかしさ: spd=最初の速さ up=速くなる早さ max=最高速 gap=障害物の間かく pv=ボスの玉の速さ x=点の倍率
 const DIFFS = [
   { id: 'easy',   name: 'かんたん',   desc: 'ゆっくり。ハートを持ってスタート', spd: .8,   up: .6,   max: .82,  gap: 1.3, pv: .8,   x: 1 },
@@ -570,11 +583,20 @@ const TUNES = {
   sea: { bpm: 100, wave: 'sine', drums: 0,
     lead: 'G5 - E5 - C5 - E5 G5 | A5 - G5 - E5 - . . | F5 - A5 - C6 - A5 F5 | G5 - - - . . . .',
     bass: 'C3 . G3 . C3 . G3 . | A2 . E3 . A2 . E3 . | F2 . C3 . F2 . C3 . | G2 . D3 . G2 . B2 .' },
+  sweets: { bpm: 150, wave: 'square', drums: 1,
+    lead: 'C6 . G5 . E5 G5 C6 . | D6 . B5 . G5 - . . | A5 . F5 . A5 C6 B5 A5 | G5 - E5 - C5 - . .',
+    bass: 'C3 . G3 . C3 . G3 . | G2 . D3 . G2 . D3 . | F2 . C3 . F2 . C3 . | G2 . D3 . C3 . . .' },
+  desert: { bpm: 122, wave: 'triangle', drums: 1,
+    lead: 'E5 F5 G#5 - A5 G#5 F5 E5 | D5 - E5 F5 E5 - . . | E5 F5 G#5 - B5 A5 G#5 F5 | E5 - - - . . . .',
+    bass: 'E2 . B2 . E2 . B2 . | D2 . A2 . D2 . A2 . | E2 . B2 . E2 . B2 . | E2 . B2 . E2 . E2 .' },
+  space: { bpm: 96, wave: 'sine', drums: 0,
+    lead: 'E5 . B5 . A5 . G5 . | F#5 - - - D5 . . . | E5 . G5 . B5 . D6 . | C#6 - - - B5 . . .',
+    bass: 'E2 - - - E2 - - - | D2 - - - D2 - - - | C2 - - - C2 - - - | B1 - - - B1 - - -' },
   sky: { bpm: 128, wave: 'triangle', drums: 1,
     lead: 'F5 - A5 C6 A5 - G5 F5 | E5 - G5 - C5 - . . | D5 - F5 A5 G5 - F5 D5 | E5 - - - C5 - . .',
     bass: 'F2 . C3 . F2 . C3 . | C2 . G2 . C2 . G2 . | Bb2 . F3 . Bb2 . F3 . | C3 . G3 . C3 . E3 .' }
 };
-const STAGE_TUNE = ['hills', 'forest', 'snow', 'night', 'volcano', 'sky', 'sea'];
+const STAGE_TUNE = ['hills', 'forest', 'snow', 'night', 'volcano', 'sky', 'sea', 'sweets', 'desert', 'space'];
 const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const parse = str => str.replace(/\|/g, ' ').trim().split(/\s+/).map(tk => {
   const m = /^([A-G])(#|b)?(\d)$/.exec(tk);
@@ -668,6 +690,8 @@ function reset() {
   sgEl.textContent = stg + 1;
 }
 
+// うちゅうでは重力が弱く、ジャンプが少しゆっくり（高さはだいたい同じ）
+const GRAV = () => STAGES[stg].space ? .6 : 1, JMP = () => STAGES[stg].space ? .78 : 1;
 function jump() {
   const ch = CHARS[ci];
   if (eff.rocket > 0 && st === 'play') return;
@@ -682,7 +706,7 @@ function jump() {
     if (ch.dive && P.y < GY - P.r - 6 && P.vy < 1000) { P.vy = 1150; P.sq = .4; beep(500, .15, 'square', 180, .06); puff(P.x, P.y - P.r, 5, '#ffffff'); }
     return;
   }
-  P.vy = -(P.jumps ? (ch.j2 || ch.j * .85) : ch.j); P.jumps++; P.sq = -.5; runJumps++;
+  P.vy = -(P.jumps ? (ch.j2 || ch.j * .85) : ch.j) * JMP(); P.jumps++; P.sq = -.5; runJumps++;
   if (ch.hover && P.jumps >= 2) P.hover = .5;
   beep(330 + P.jumps * 110, .12, 'square', 660 + P.jumps * 270);
   if (P.jumps > 1) puff(P.x, P.y + P.r, 6, '#ffffff');
@@ -697,7 +721,7 @@ function jump2() {
     if (ch.dive && p.y < GY - p.r - 6 && p.vy < 1000) { p.vy = 1150; p.sq = .4; beep(500, .15, 'square', 180, .06); }
     return;
   }
-  p.vy = -(p.jumps ? (ch.j2 || ch.j * .85) : ch.j); p.jumps++; p.sq = -.5;
+  p.vy = -(p.jumps ? (ch.j2 || ch.j * .85) : ch.j) * JMP(); p.jumps++; p.sq = -.5;
   if (ch.hover && p.jumps >= 2) p.hover = .5;
   beep(440 + p.jumps * 110, .12, 'triangle', 880 + p.jumps * 270);
   if (p.jumps > 1) puff(p.x, p.y + p.r, 6, '#ffffff');
@@ -713,7 +737,7 @@ function duoTick(dt, dx, water) {
   const p = P2, ch = CHARS[p.ci];
   if (p.dead) { p.x -= dx; p.vy += ch.g * dt; p.y = Math.min(GY - p.r, p.y + p.vy * dt); return; }
   const hov = p.hover > 0 && p.vy >= 0; if (hov) p.hover = Math.max(0, p.hover - dt);
-  p.vy += ch.g * (hov ? .15 : 1) * (water ? .4 : 1) * dt; if (hov && p.vy > 40) p.vy = 40;
+  p.vy += ch.g * (hov ? .15 : 1) * (water ? .4 : 1) * GRAV() * dt; if (hov && p.vy > 40) p.vy = 40;
   if (water && p.vy > 280) p.vy = 280;
   p.y += p.vy * dt;
   if (water && p.y < 34 + p.r) { p.y = 34 + p.r; p.vy = Math.max(0, p.vy); }
@@ -815,7 +839,7 @@ function spawn() {
   const S = STAGES[stg], ch = CHARS[ci], x = W + 60;
   const flyOk = stg > 0 || score >= CONFIG.flyFrom;
   let o;
-  if (score > 60 && !S.water && !duo()) {
+  if (score > 60 && !S.water && !S.space && !duo()) {
     const roll = crng();
     if (roll < .07) return gim('spring', x);
     if (roll < .13) return gim('plat', x);
@@ -824,7 +848,7 @@ function spawn() {
   if (flyOk && crng() < (S.water ? .45 : .22)) { o = { k: 'fly', f: S.fly, x, y: S.water ? GY - crnd(90, 290) : GY - 122, w: 34, h: 26, ph: crnd(0, 6) }; reg('f:' + S.fly); }
   else { const k = S.ground[Math.floor(crng() * S.ground.length)]; o = { k, x, w: SIZE[k][0], h: SIZE[k][1] }; o.y = GY - o.h; reg('o:' + k); }
   obs.push(o);
-  const air = 2 * ch.j / ch.g, min = spd * air * 1.12 + 150 * DF().gap;
+  const air = 2 * ch.j * JMP() / (ch.g * GRAV()), min = spd * air * 1.12 + 150 * DF().gap;
   gap = crnd(min, min + 300 * DF().gap) + o.w;
   const c0 = x + gap / 2 + o.w / 2;
   if (itemCd <= 0) {
@@ -1020,16 +1044,19 @@ function updBoss(dt) {
     b.n++; b.toss = .3;
     if (b.n % 3 === 0) { pstars.push({ x: b.x - 60, y: GY - 108, ph: rnd(0, 6) }); b.atk = 1.4; beep(880, .15, 'triangle', 1320, .05); }
     else {
-      const air = b.n > 1 && Math.random() < (b.p2 ? .55 : .4);
-      proj.push({ k: 'proj', bi: b.i, air, x: b.x - 60, y: air ? GY - 122 : GY - 15, r: air ? 12 : 15, rot: 0 });
-      b.atk = Math.max(1.05, 1.75 - Math.min(6, b.i) * .12) * rnd(.95, 1.25) * (b.p2 ? .72 : 1);
-      beep(air ? 300 : 160, .12, 'square', air ? 200 : 110, .06);
+      // さいしょの 1 回はころがる玉。あとはボスごとの攻撃からえらぶ（同じのが 3 回続かない）
+      const list = (B.atk || ['roll', 'air']).concat(b.p2 ? (B.atk2 || []) : []);
+      let a = b.n === 1 ? 'roll' : list[Math.floor(Math.random() * list.length)];
+      if (b.n > 1 && a === b.last && a === b.last2) a = list.find(x => x !== a) || a;
+      b.last2 = b.last; b.last = a;
+      const wait = bossAttack(b, a);
+      b.atk = Math.max(1.05, 1.75 - Math.min(6, b.i) * .12) * rnd(.95, 1.25) * (b.p2 ? .72 : 1) + wait;
     }
   }
   const pv = (360 + Math.min(6, b.i) * 40) * DF().pv * (b.p2 ? 1.15 : 1);
-  for (const p of proj) { p.x -= pv * dt; p.rot -= pv * dt / 15; }
+  for (const p of proj) moveProj(p, pv, dt);
   for (const p of pstars) p.x -= 230 * dt;
-  for (const p of proj) if ((p.x - P.x) ** 2 + (p.y - P.y) ** 2 < (P.r * .85 + p.r) ** 2 && bump(p)) return;
+  for (const p of proj) if (projHit(p) && bump(p)) return;
   for (const p of pstars) if (!p.got && (p.x - P.x) ** 2 + (p.y + Math.sin(t * 4 + p.ph) * 8 - P.y) ** 2 < (P.r + 22) ** 2) {
     p.got = true; shots.push({ x: P.x, y: P.y });
     pop('はんげき！', '#ffe14d');
@@ -1041,9 +1068,70 @@ function updBoss(dt) {
     else { s.x += (tx - s.x) / d * v; s.y += (ty - s.y) / d * v; }
     parts.push({ x: s.x, y: s.y, vx: rnd(-40, 40), vy: rnd(-40, 40), l: .25, m: .25, c: '#ffe14d', r: 3 });
   }
-  proj = proj.filter(p => p.x > -40 && !p.broken);
+  proj = proj.filter(p => p.x > -80 && !p.broken && !(p.t === 'beam' && p.life <= 0));
   pstars = pstars.filter(p => p.x > -40 && !p.got);
   shots = shots.filter(s => !s.done);
+}
+
+// ボスの攻撃を出す。もどり値は、次の攻撃までに足す待ち時間
+function bossAttack(b, a) {
+  const x0 = b.x - 60;
+  if (a === 'roll' || a === 'air') {
+    const air = a === 'air';
+    proj.push({ k: 'proj', t: a, bi: b.i, air, x: x0, y: air ? GY - 122 : GY - 15, r: air ? 12 : 15, rot: 0 });
+    beep(air ? 300 : 160, .12, 'square', air ? 200 : 110, .06); return 0;
+  }
+  if (a === 'bounce') {
+    proj.push({ k: 'proj', t: 'bounce', bi: b.i, x: x0, y: GY - 60, vy: -200, r: 14, rot: 0 });
+    beep(260, .12, 'square', 520, .06); return 0;
+  }
+  if (a === 'zig') {
+    proj.push({ k: 'proj', t: 'zig', bi: b.i, air: true, x: x0, y: GY - 70, ph: 0, r: 12, rot: 0 });
+    beep(500, .1, 'triangle', 300, .05); setTimeout(() => beep(400, .1, 'triangle', 600, .05), 90); return .1;
+  }
+  if (a === 'wave') {
+    proj.push({ k: 'proj', t: 'wave', bi: b.i, x: x0, y: GY - 14, w: 46, h: 28, r: 14, rot: 0 });
+    shake = Math.max(shake, .25); beep(90, .3, 'sawtooth', 50, .1); return .1;
+  }
+  if (a === 'rain') {
+    // 空から落ちてくる。落ちる場所に印が出て、地面に落ちたらころがってくる
+    const n = b.p2 ? 3 : 2, xs = [];
+    for (let k = 0; k < n; k++) { const x = P.x + 230 + k * 150; if (x < b.x - 110) xs.push(x); }
+    if (!xs.length) xs.push(Math.min(P.x + 230, b.x - 110));
+    for (const x of xs) proj.push({ k: 'proj', t: 'drop', bi: b.i, x, y: -30, vy: 0, warn: .8, r: 13, rot: 0, landed: false });
+    beep(700, .2, 'triangle', 350, .06); return .5;
+  }
+  if (a === 'beam') {
+    // 下のビームはジャンプでよける。上のビームはジャンプしないでよける
+    const low = Math.random() < .5;
+    proj.push({ k: 'proj', t: 'beam', bi: b.i, x: x0 - 20, y: low ? GY - 20 : GY - 112, low, warn: 1.05, life: .5, r: 10, rot: 0 });
+    beep(low ? 520 : 880, .5, 'sine', low ? 400 : 1100, .05); return .7;
+  }
+  return 0;
+}
+function moveProj(p, pv, dt) {
+  if (p.t === 'bounce') {
+    p.x -= pv * .78 * dt; p.vy += 1150 * dt; p.y += p.vy * dt; p.rot -= pv * dt / 15;
+    if (p.y > GY - p.r) { p.y = GY - p.r; p.vy = -560; puff(p.x, GY, 3, '#ffffff'); }
+  } else if (p.t === 'zig') {
+    p.x -= pv * .8 * dt; p.ph += dt * 4.2; p.y = GY - 72 + Math.sin(p.ph) * 52;
+  } else if (p.t === 'wave') {
+    p.x -= pv * 1.2 * dt;
+  } else if (p.t === 'drop') {
+    if (p.warn > 0) { p.warn -= dt; return; }
+    if (!p.landed) {
+      p.vy += 1400 * dt; p.y += p.vy * dt;
+      if (p.y >= GY - p.r) { p.y = GY - p.r; p.landed = true; puff(p.x, GY, 6, BOSSES[p.bi].g[1]); beep(150, .08, 'square', 90, .05); }
+    } else { p.x -= spd * dt; p.rot -= spd * dt / 13; }
+  } else if (p.t === 'beam') {
+    if (p.warn > 0) p.warn -= dt; else p.life -= dt;
+  } else { p.x -= pv * dt; p.rot -= pv * dt / 15; }
+}
+function projHit(p) {
+  if (p.t === 'beam') return p.warn <= 0 && p.life > 0 && P.x < p.x && Math.abs(P.y - p.y) < P.r * .8 + 9;
+  if (p.t === 'wave') { const nx = Math.max(p.x - p.w / 2, Math.min(P.x, p.x + p.w / 2)), ny = Math.max(GY - p.h, P.y); return (P.x - nx) ** 2 + (P.y - ny) ** 2 < (P.r * .8) ** 2; }
+  if (p.t === 'drop' && p.warn > 0) return false;
+  return (p.x - P.x) ** 2 + (p.y - P.y) ** 2 < (P.r * .85 + p.r) ** 2;
 }
 
 function hitBoss() {
@@ -1108,10 +1196,10 @@ function update(dt) {
       if (Math.random() < .7) parts.push({ x: P.x - P.r - 8, y: P.y + rnd(-4, 8), vx: rnd(-260, -160), vy: rnd(-30, 30), l: .3, m: .3, c: Math.random() < .5 ? '#ffb02e' : '#ff5a36', r: rnd(3, 6) });
       if (eff.rocket <= dt) { hurt = .8; P.jumps = 1; }
     } else {
-      P.vy += ch.g * (hov ? .15 : 1) * (water ? .4 : 1) * dt; if (hov && P.vy > 40) P.vy = 40;
+      P.vy += ch.g * (hov ? .15 : 1) * (water ? .4 : 1) * GRAV() * dt; if (hov && P.vy > 40) P.vy = 40;
       if (water && P.vy > 280) P.vy = 280;
       P.y += P.vy * dt;
-      if (water && P.y < 34 + P.r) { P.y = 34 + P.r; P.vy = Math.max(0, P.vy); }
+      if ((water || STAGES[stg].space) && P.y < 34 + P.r) { P.y = 34 + P.r; P.vy = Math.max(0, P.vy); }
     }
     for (const g of gims) if (g.k === 'plat') {
       const top = platY(g);
@@ -1142,7 +1230,7 @@ function update(dt) {
       storm.t -= dt; storm.fl = Math.max(0, storm.fl - dt * 3);
       if ((storm.nx -= dt) <= 0) { storm.fl = 1; storm.nx = rnd(2, 4.5); storm.bx = rnd(W * .2, W * .9); thunder(); }
       if (storm.t <= 0) storm = null;
-    } else if (!tut && !boss && !banner && !water && !duo() && STAGES[stg].wx !== 'snow' && STAGES[stg].wx !== 'ember' && Math.random() < dt / 45) {
+    } else if (!tut && !boss && !banner && !water && !duo() && !['snow', 'ember', 'stars', 'sand'].includes(STAGES[stg].wx) && Math.random() < dt / 45) {
       storm = { t: 12, fl: 0, nx: 1.5, bx: 0 }; banner = { text: 'あめがふってきた！', sub: 'かみなりで暗くなるよ', t: 2 };
     }
     for (const c of coins) {
@@ -1232,6 +1320,14 @@ function tree(kind, x, y, s, C) {
     cx.fillStyle = C.trunk; cx.fillRect(x - 4 * s, y - 30 * s, 8 * s, 30 * s);
     circle(x, y - 46 * s, 24 * s, C.tree);
     cx.globalAlpha = .22; circle(x - 7 * s, y - 53 * s, 12 * s, '#fff'); cx.globalAlpha = 1;
+  } else if (kind === 'candy') {
+    cx.fillStyle = C.trunk; cx.fillRect(x - 3 * s, y - 40 * s, 6 * s, 40 * s);
+    const c = ['#ff6aa8', '#6fc2ff', '#ffd23f', '#8fd06a'][Math.abs(Math.floor(x * 7 + s * 13)) % 4];
+    circle(x, y - 54 * s, 20 * s, c); cx.strokeStyle = '#ffffff'; cx.lineWidth = 4 * s; cx.beginPath();
+    for (let a = 0; a < 9; a += .3) { const r = a * 2.1 * s; cx.lineTo(x + Math.cos(a) * r, y - 54 * s + Math.sin(a) * r); } cx.stroke();
+  } else if (kind === 'desert') {
+    cx.strokeStyle = C.trunk; cx.lineWidth = 6 * s; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(x, y); cx.quadraticCurveTo(x + 8 * s, y - 30 * s, x + 4 * s, y - 60 * s); cx.stroke();
+    for (const a of [-2.6, -2.0, -1.2, -.5]) ell(x + 4 * s + Math.cos(a) * 18 * s, y - 60 * s + Math.sin(a) * 6 * s + 6 * s, 20 * s, 5 * s, C.tree, a + Math.PI / 2 + (a < -1.6 ? Math.PI : 0));
   } else if (kind === 'sea') {
     cx.strokeStyle = C.tree; cx.lineWidth = 6 * s; cx.lineCap = 'round';
     for (let k = -1; k <= 1; k++) {
@@ -1258,6 +1354,8 @@ function weather(S) {
     else if (k === 'ember') { cx.globalAlpha = .5 + .5 * Math.sin(t * 6 + i); circle(wrap(a * W - scroll * .3 + Math.sin(t + i) * 20, W + 40) - 20, H - wrap(b * H + t * (25 + c * 35), H + 20), 1.5 + c * 2, '#ffb02e'); }
     else if (k === 'sparkle' && i < 24) { cx.globalAlpha = .3 + .7 * Math.abs(Math.sin(t * 2.5 + i)); cx.fillStyle = '#fffbe0'; star(wrap(a * W * 1.2 - scroll * .2, W + 40) - 20, 20 + b * (GY - 80) + Math.sin(t + i) * 8, 3 + c * 3, t + i); cx.fill(); }
     else if (k === 'bubble' && i < 30) { const r = 2 + c * 4; cx.globalAlpha = .55; cx.strokeStyle = '#e8fbff'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(wrap(a * W * 1.2 - scroll * .3 + Math.sin(t * 2 + i) * 8, W + 40) - 20, H - wrap(b * H + t * (30 + c * 50), H + 20), r, 0, Math.PI * 2); cx.stroke(); }
+    else if (k === 'sprinkle' && i < 34) { cx.globalAlpha = .85; cx.fillStyle = ['#ff6aa8', '#6fc2ff', '#ffd23f', '#8fd06a', '#ffffff'][i % 5]; cx.save(); cx.translate(wrap(a * W * 1.3 - scroll * .25 + Math.sin(t + i) * 10, W + 40) - 20, wrap(b * H + t * (40 + c * 40), H + 20) - 10); cx.rotate(t * 2 + i); cx.fillRect(-4, -1.5, 8, 3); cx.restore(); }
+    else if (k === 'sand') { cx.globalAlpha = .35 + .3 * c; cx.strokeStyle = '#fff0c8'; cx.lineWidth = 1.5; const x = wrap(a * W * 1.3 - t * (300 + c * 300) - scroll * .5, W + 80) - 40, y = 40 + b * (GY - 40); cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + 18 + c * 20, y - 2); cx.stroke(); }
     else if (k === 'firefly' && i < 18) { cx.globalAlpha = .25 + .75 * Math.abs(Math.sin(t * 2 + i)); circle(wrap(a * W - scroll * .35 + Math.sin(t * .7 + i) * 30, W + 40) - 20, GY - 40 - b * 160 + Math.sin(t * 1.3 + i * 2) * 14, 2.5, '#f4ff8a'); }
   }
   cx.globalAlpha = 1;
@@ -1281,8 +1379,13 @@ function sky(S) {
     cx.globalAlpha = .25; circle(ox, oy, 70, C.orb); cx.globalAlpha = 1;
     circle(ox, oy, 44, C.orb);
     if (S.orb === 'moon') circle(ox + 16, oy - 10, 38, C.s0);
+    if (S.orb === 'planet') {
+      cx.globalAlpha = .35; circle(ox - 10, oy - 12, 26, '#ffe0b8'); cx.globalAlpha = 1;
+      cx.strokeStyle = '#ffe0b8'; cx.lineWidth = 6; cx.beginPath(); cx.ellipse(ox, oy, 76, 16, -.3, Math.PI * .05, Math.PI * .95); cx.stroke();
+      circle(W * .2, 60, 14, '#8fd0ff'); cx.globalAlpha = .4; circle(W * .2 - 4, 56, 6, '#ffffff'); cx.globalAlpha = 1;
+    }
   }
-  if (!S.water) for (const c of clouds) {
+  if (!S.water && !S.space) for (const c of clouds) {
     cx.globalAlpha = S.dark ? .45 : .9;
     circle(c.x, c.y, 22 * c.s, C.cloud); circle(c.x + 24 * c.s, c.y - 10 * c.s, 26 * c.s, C.cloud); circle(c.x + 52 * c.s, c.y, 20 * c.s, C.cloud);
     cx.fillRect(c.x, c.y, 52 * c.s, 20 * c.s);
@@ -1304,6 +1407,21 @@ function volcanoes(C) {
     }
     cx.globalAlpha = 1;
   }
+}
+
+function pyramids(C) {
+  const off = scroll * .08, P0 = 900;
+  for (let i = Math.floor(off / P0) - 1; i < off / P0 + 2; i++) {
+    const x = i * P0 - off + 260 + hash(i + 70) * 200, by = GY - 60;
+    for (const [dx, hh] of [[0, 170], [170, 110]]) {
+      poly([[x + dx - hh, by], [x + dx, by - hh], [x + dx + hh, by]], '#e8b06a');
+      poly([[x + dx, by - hh], [x + dx + hh, by], [x + dx + hh * .15, by]], 'rgba(0,0,0,.12)');
+    }
+  }
+}
+function craters(C) {
+  const o = scroll * .45, i0 = Math.floor(o / 220) - 1;
+  for (let i = i0; i < i0 + W / 220 + 3; i++) { const wx = i * 220 + hash(i + 3) * 120, r = 18 + hash(i + 8) * 22; ell(wx - o, GY - 10 - hash(i + 5) * 6, r, r * .28, 'rgba(60,55,100,.45)'); }
 }
 
 function castles() {
@@ -1376,10 +1494,12 @@ function scene(S) {
   hills(scroll, .08, GY - 120, 40, 22, C.far, 1);
   if (S.deco === 'volcano') volcanoes(C);
   if (S.deco === 'castle') castles();
+  if (S.deco === 'desert') pyramids(C);
   hills(scroll, .22, GY - 60, 34, 14, C.mid, 4);
   const k = .45, base = GY - 18;
   hills(scroll, k, base, 18, 8, C.near, 7);
-  if (S.deco !== 'volcano' && S.deco !== 'castle') {
+  if (S.deco === 'space') craters(C);
+  if (S.deco !== 'volcano' && S.deco !== 'castle' && S.deco !== 'space') {
     const o0 = scroll * k, i0 = Math.floor(o0 / 150) - 1;
     for (let i = i0; i < i0 + W / 150 + 3; i++) {
       if (hash(i) < (S.deco === 'round' ? .45 : .25)) continue;
@@ -1533,6 +1653,61 @@ function drawObs(o, S) {
       ell(m, GY - 2, w / 2, 4, '#e8a8c0');
       if (Math.sin(t * 2 + x * .01) > .6) circle(m, GY - 10, 5, '#ffffff'); break;
     }
+    case 'cane': {
+      cx.lineCap = 'round'; cx.lineWidth = 12;
+      const path = () => { cx.beginPath(); cx.moveTo(m - 2, GY); cx.lineTo(m - 2, y + 16); cx.arc(m + 8, y + 16, 10, Math.PI, 0); cx.lineTo(m + 18, y + 26); };
+      cx.strokeStyle = '#ffffff'; path(); cx.stroke();
+      cx.save(); path(); cx.lineWidth = 12; cx.strokeStyle = '#000'; cx.globalCompositeOperation = 'source-over';
+      cx.setLineDash([7, 7]); cx.strokeStyle = '#ff3a5a'; cx.stroke(); cx.restore(); cx.setLineDash([]); break;
+    }
+    case 'cake': {
+      poly([[x + 6, y + 18], [x + w - 6, y + 18], [x + w - 12, GY], [x + 12, GY]], '#ffb3c6');
+      cx.strokeStyle = '#ff8aa8'; cx.lineWidth = 2; cx.beginPath(); for (let k = 1; k < 5; k++) { const xx = x + 6 + (w - 12) * k / 5; cx.moveTo(xx, y + 20); cx.lineTo(xx + (k - 2.5) * -1.2, GY - 1); } cx.stroke();
+      ell(m, y + 16, w / 2, 10, '#fff6fb'); ell(m - 4, y + 8, w * .36, 9, '#ffffff'); ell(m, y + 1, w * .22, 7, '#fff6fb');
+      for (const [dx, dy, c] of [[-12, 12, '#6fc2ff'], [8, 6, '#ffd23f'], [14, 15, '#8fd06a'], [-4, 3, '#ff8a5b']]) { cx.fillStyle = c; cx.fillRect(m + dx, y + dy, 4, 2); }
+      circle(m + 2, y - 5, 6, '#e8213a'); circle(m, y - 7, 2, '#ffffff'); break;
+    }
+    case 'gummy': {
+      const c = ['#ff5a7a', '#8fd06a', '#ffb02e'][Math.abs(Math.floor(x / 97)) % 3];
+      cx.globalAlpha = .88; circle(m - 12, y + 7, 7, c); circle(m + 12, y + 7, 7, c); circle(m, y + 13, 13, c);
+      cx.beginPath(); cx.fillStyle = c; cx.roundRect(m - 15, y + 22, 30, h - 22, 12); cx.fill();
+      circle(m - 15, GY - 6, 7, c); circle(m + 15, GY - 6, 7, c); cx.globalAlpha = .5; ell(m - 5, y + 28, 4, 8, '#ffffff'); ell(m - 4, y + 8, 3, 2, '#ffffff'); cx.globalAlpha = 1;
+      circle(m - 4, y + 12, 1.8, '#3b2216'); circle(m + 4, y + 12, 1.8, '#3b2216'); break;
+    }
+    case 'cactus': {
+      const g = '#4fae5c', d = '#3a8a46';
+      cx.fillStyle = g; cx.beginPath(); cx.roundRect(m - 9, y, 18, h + 4, 9); cx.fill();
+      cx.beginPath(); cx.roundRect(m - 22, y + 18, 9, 22, 5); cx.fill(); cx.fillRect(m - 22, y + 32, 14, 8);
+      cx.beginPath(); cx.roundRect(m + 13, y + 10, 9, 22, 5); cx.fill(); cx.fillRect(m + 8, y + 24, 14, 8);
+      cx.strokeStyle = d; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(m, y + 6); cx.lineTo(m, GY - 2); cx.stroke();
+      cx.strokeStyle = '#fff6d0'; cx.lineWidth = 1.5; cx.beginPath(); for (let k = 0; k < 6; k++) { const yy = y + 8 + k * 9; cx.moveTo(m - 9, yy); cx.lineTo(m - 13, yy - 2); cx.moveTo(m + 9, yy + 4); cx.lineTo(m + 13, yy + 2); } cx.stroke();
+      circle(m, y + 1, 4, '#ff8ab0'); break;
+    }
+    case 'pillar': {
+      cx.fillStyle = '#e8d2a8'; cx.fillRect(x + 4, y + 8, w - 8, h - 8);
+      cx.fillStyle = '#d4b884'; cx.fillRect(x, GY - 8, w, 8); poly([[x + 4, y + 8], [x + 12, y], [x + 20, y + 6], [x + 28, y - 4], [x + w - 4, y + 8]], '#e8d2a8');
+      cx.strokeStyle = '#c4a470'; cx.lineWidth = 2; cx.beginPath(); for (let k = 1; k < 4; k++) { cx.moveTo(x + 4 + (w - 8) * k / 4, y + 10); cx.lineTo(x + 4 + (w - 8) * k / 4, GY - 9); } cx.stroke();
+      cx.beginPath(); cx.moveTo(x + 14, y + 20); cx.lineTo(x + 20, y + 30); cx.lineTo(x + 16, y + 38); cx.stroke(); break;
+    }
+    case 'pot': {
+      cx.fillStyle = '#c8723a'; cx.beginPath(); cx.moveTo(m - 9, y + 4); cx.quadraticCurveTo(x - 6, y + 22, m - 10, GY); cx.lineTo(m + 10, GY); cx.quadraticCurveTo(x + w + 6, y + 22, m + 9, y + 4); cx.closePath(); cx.fill();
+      cx.fillStyle = '#a85a2a'; cx.fillRect(m - 11, y, 22, 6);
+      cx.strokeStyle = '#3b2216'; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(x + 4, y + 22); cx.lineTo(x + w - 4, y + 22); cx.stroke();
+      cx.strokeStyle = '#ffd08a'; cx.lineWidth = 2; cx.beginPath(); for (let k = 0; k < 5; k++) { const xx = x + 7 + k * 7; cx.moveTo(xx, y + 26); cx.lineTo(xx + 3, y + 30); cx.lineTo(xx + 6, y + 26); } cx.stroke(); break;
+    }
+    case 'meteor': {
+      cx.globalAlpha = .3 + .15 * Math.sin(t * 4 + x); circle(m, y + h * .6, w * .62, '#ff8a3a'); cx.globalAlpha = 1;
+      cx.fillStyle = '#6a5a78'; cx.beginPath(); cx.roundRect(x, y, w, h + 4, [20, 16, 6, 6]); cx.fill();
+      ell(x + 16, y + 14, 7, 5, '#4f4260'); ell(x + 36, y + 22, 5, 4, '#4f4260'); ell(x + 24, y + 30, 4, 3, '#4f4260');
+      cx.globalAlpha = .4; ell(x + 14, y + 6, 10, 3, '#ffffff'); cx.globalAlpha = 1; break;
+    }
+    case 'antenna': {
+      cx.fillStyle = '#c9d2e8'; cx.fillRect(m - 3, y + 22, 6, h - 22); cx.fillStyle = '#8f98b8'; cx.fillRect(m - 12, GY - 8, 24, 8);
+      cx.save(); cx.translate(m, y + 18); cx.rotate(-.5 + Math.sin(t * .8) * .15);
+      cx.fillStyle = '#e6ecf8'; cx.beginPath(); cx.ellipse(0, 0, 20, 9, 0, 0, Math.PI); cx.closePath(); cx.fill();
+      cx.strokeStyle = '#8f98b8'; cx.lineWidth = 2; cx.stroke(); cx.beginPath(); cx.moveTo(0, 2); cx.lineTo(0, -14); cx.stroke();
+      circle(0, -16, 4, Math.sin(t * 6) > 0 ? '#ff5a5a' : '#ffd0d0'); cx.restore(); break;
+    }
     case 'fly': drawFly(o); break;
   }
 }
@@ -1561,6 +1736,21 @@ function drawFly(o) {
     cx.globalAlpha = .75; ell(x, y - 6, 10, 9, '#9fe8ff'); cx.globalAlpha = 1;
     ell(x, y + 2, 22, 7, '#c9d2e8'); ell(x, y + 4, 22, 4, '#8f98b8');
     for (let i = -2; i <= 2; i++) circle(x + i * 8, y + 4, 2, Math.floor(t * 6 + i) % 2 ? '#ffe36b' : '#ff6aa8');
+  } else if (o.f === 'candy') {
+    cx.save(); cx.translate(x, y); cx.rotate(Math.sin(t * 6 + o.ph) * .5);
+    const c = ['#ff5a8a', '#6fc2ff', '#ffd23f'][Math.abs(Math.floor(o.ph * 10)) % 3];
+    poly([[-12, 0], [-24, -9], [-22, 0], [-24, 9]], c); poly([[12, 0], [24, -9], [22, 0], [24, 9]], c);
+    circle(0, 0, 13, c); cx.strokeStyle = '#ffffff'; cx.lineWidth = 3; cx.beginPath(); cx.arc(0, 0, 7, .4, 2.6); cx.stroke();
+    circle(-4, -2, 2.2, ink); circle(4, -2, 2.2, ink); cx.restore();
+  } else if (o.f === 'beetle') {
+    cx.globalAlpha = .6; ell(x - 4, y - 10, 10, 4 + fl * 4, '#e8f6ff', -.4); ell(x + 6, y - 10, 9, 4 + fl * 4, '#e8f6ff', .4); cx.globalAlpha = 1;
+    ell(x + 2, y, 17, 12, '#3aa0a0'); cx.strokeStyle = '#1f6a6a'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x + 2, y - 11); cx.lineTo(x + 2, y + 11); cx.stroke();
+    ell(x - 15, y, 8, 7, '#2a7a7a'); circle(x - 18, y - 2, 2, '#ffe36b');
+    cx.strokeStyle = ink; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x - 21, y - 5); cx.lineTo(x - 28, y - 10); cx.moveTo(x - 21, y + 1); cx.lineTo(x - 28, y + 2); cx.stroke();
+  } else if (o.f === 'comet') {
+    for (let k = 5; k >= 1; k--) { cx.globalAlpha = .18 * (6 - k) / 5; circle(x + k * 8, y - k * 1.5, 13 - k * 1.6, '#ffd08a'); }
+    cx.globalAlpha = .4; circle(x, y, 18, '#ffb36b'); cx.globalAlpha = 1;
+    circle(x, y, 12, '#fff0c8'); circle(x - 4, y - 2, 2.2, ink); circle(x + 3, y - 2, 2.2, ink);
   } else if (o.f === 'fish') {
     const wg = Math.sin(t * 10 + o.ph) * 5;
     poly([[x + 12, y], [x + 26, y - 9 + wg * .4], [x + 26, y + 9 + wg * .4]], '#ff8a2a');
@@ -1876,6 +2066,42 @@ function drawBoss(b) {
       bossFace(x, y + 2, .85, hit);
       break;
     }
+    case 'cake': {
+      cx.fillStyle = '#ffb3c6'; cx.beginPath(); cx.roundRect(x - R * .95, y + 10, R * 1.9, R * .75, 12); cx.fill();
+      cx.fillStyle = '#fff6fb'; cx.beginPath(); cx.roundRect(x - R * .7, y - 26, R * 1.4, R * .62, 12); cx.fill();
+      cx.fillStyle = '#ff8ab0'; cx.beginPath(); cx.roundRect(x - R * .45, y - 56, R * .9, R * .5, 10); cx.fill();
+      for (let k = -4; k <= 4; k++) circle(x + k * R * .2, y + 12, 8, '#ffffff');
+      for (let k = -3; k <= 3; k++) circle(x + k * R * .2, y - 26, 6, '#ff8ab0');
+      for (const k of [-1, 0, 1]) { cx.fillStyle = ['#6fc2ff', '#ffd23f', '#8fd06a'][k + 1]; cx.fillRect(x + k * 16 - 3, y - 80, 6, 24); const fy = y - 88 + Math.sin(t * 12 + k) * 2; poly([[x + k * 16 - 4, fy + 6], [x + k * 16, fy - 6], [x + k * 16 + 4, fy + 6]], '#ffb02e'); }
+      circle(x + 30, y - 4, 7, '#e8213a');
+      bossFace(x, y + 32, .85, hit); break;
+    }
+    case 'scorp': {
+      const sw = Math.sin(t * 3) * .15;
+      for (let k = 0; k < 3; k++) for (const d of [-1, 1]) { cx.strokeStyle = '#8a4a1a'; cx.lineWidth = 6; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(x - 20 + k * 22, y + 30); cx.lineTo(x - 30 + k * 22 + d * 6, y + 58 + Math.sin(t * 8 + k + d) * 3); cx.stroke(); }
+      cx.save(); cx.translate(x + R * .7, y + 6); cx.rotate(sw);
+      cx.strokeStyle = '#c0782a'; cx.lineWidth = 16; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(0, 0); cx.quadraticCurveTo(R * .7, -R * .4, R * .3, -R * 1.2); cx.quadraticCurveTo(0, -R * 1.5, -R * .5, -R * 1.25); cx.stroke();
+      poly([[-R * .5, -R * 1.35], [-R * .85, -R * 1.2], [-R * .5, -R * 1.05]], '#5a2a10'); cx.restore();
+      ell(x, y + 12, R * .9, R * .62, '#d08a3a');
+      cx.globalAlpha *= .5; ell(x + 14, y + 20, R * .5, R * .35, '#a8642a'); cx.globalAlpha = Math.min(1, cx.globalAlpha * 2);
+      for (const d of [-1, 1]) { cx.save(); cx.translate(x - R * .75, y + 12 + d * 18); cx.rotate(d * (.3 + Math.sin(t * 5) * .15)); ell(-18, 0, 18, 11, '#c0782a'); poly([[-30, -4], [-46, -12], [-36, 0]], '#c0782a'); poly([[-30, 4], [-46, 12], [-36, 0]], '#a8642a'); cx.restore(); }
+      crown(x, y - R * .45, .8);
+      bossFace(x - 6, y + 6, .8, hit); break;
+    }
+    case 'robo': {
+      cx.strokeStyle = '#8f98b8'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(x, y - R * .8); cx.lineTo(x, y - R * 1.15); cx.stroke();
+      circle(x, y - R * 1.2, 7, Math.sin(t * 8) > 0 ? '#ff5a5a' : '#ffe36b');
+      cx.fillStyle = '#c9d2e8'; cx.beginPath(); cx.roundRect(x - R * .85, y - R * .8, R * 1.7, R * 1.55, 22); cx.fill();
+      cx.globalAlpha *= .5; cx.fillStyle = '#8f98b8'; cx.beginPath(); cx.roundRect(x + R * .2, y - R * .8, R * .65, R * 1.55, [0, 22, 22, 0]); cx.fill(); cx.globalAlpha = Math.min(1, cx.globalAlpha * 2);
+      for (const d of [-1, 1]) { circle(x + d * R * .95, y, 12, '#8f98b8'); circle(x + d * R * .95, y, 5, '#ffe36b'); }
+      cx.fillStyle = '#1f2a44'; cx.beginPath(); cx.roundRect(x - R * .6, y - R * .45, R * 1.2, R * .55, 14); cx.fill();
+      if (hit) { cx.strokeStyle = '#ff5a5a'; cx.lineWidth = 4; cx.beginPath(); for (const d of [-1, 1]) { cx.moveTo(x + d * 18 - 8, y - 26); cx.lineTo(x + d * 18 + 8, y - 12); cx.moveTo(x + d * 18 + 8, y - 26); cx.lineTo(x + d * 18 - 8, y - 12); } cx.stroke(); }
+      else for (const d of [-1, 1]) { cx.globalAlpha = .4; circle(x + d * 18, y - 19, 13, '#4ae0ff'); cx.globalAlpha = 1; ell(x + d * 18, y - 19, 9, 6, '#4ae0ff'); }
+      cx.fillStyle = '#8f98b8'; for (let k = -2; k <= 2; k++) cx.fillRect(x + k * 12 - 4, y + 22, 8, 10);
+      cx.fillStyle = '#ffb3c6'; cx.globalAlpha = .7; circle(x - R * .55, y + 10, 7, '#ff9ec4'); circle(x + R * .55, y + 10, 7, '#ff9ec4'); cx.globalAlpha = 1;
+      cx.globalAlpha = .3 + .2 * Math.sin(t * 20); poly([[x - 26, y + R * .75], [x + 26, y + R * .75], [x + 14, y + R * .75 + 30], [x - 14, y + R * .75 + 30]], '#4ae0ff'); cx.globalAlpha = 1;
+      break;
+    }
     case 'yami': {
       const pl = .5 + .5 * Math.sin(t * 5);
       cx.globalAlpha *= .35 + .2 * pl; circle(x, y + 6, R * 1.15, '#7a3ac0'); cx.globalAlpha = Math.min(1, cx.globalAlpha / (.35 + .2 * pl));
@@ -1900,6 +2126,40 @@ function drawBoss(b) {
 }
 function drawProj(p) {
   const B = BOSSES[p.bi];
+  if (p.t === 'beam') {
+    const x0 = -20, x1 = p.x, y = p.y;
+    if (p.warn > 0) {
+      cx.globalAlpha = .7 + .3 * Math.sin(t * 24); cx.strokeStyle = '#ff3a3a'; cx.lineWidth = 4; cx.setLineDash([12, 10]);
+      cx.beginPath(); cx.moveTo(x0, y); cx.lineTo(x1, y); cx.stroke(); cx.setLineDash([]);
+      cx.globalAlpha = 1; cx.font = '800 18px "M PLUS Rounded 1c", system-ui, sans-serif'; cx.textAlign = 'center';
+      const msg = p.low ? 'ジャンプ！' : 'ジャンプしないで！', ty = p.low ? y - 26 : y - 18;
+      cx.strokeStyle = 'rgba(30,10,20,.8)'; cx.lineWidth = 4; cx.strokeText(msg, P.x + 120, ty); cx.fillStyle = '#ffe14d'; cx.fillText(msg, P.x + 120, ty);
+      circle(x1, y, 8 + 4 * Math.sin(t * 20), B.a[1]);
+    } else {
+      const k = Math.min(1, p.life / .15);
+      cx.globalAlpha = .35 * k; cx.fillStyle = B.a[1]; cx.fillRect(x0, y - 16, x1 - x0, 32);
+      cx.globalAlpha = .9 * k; cx.fillStyle = B.a[0]; cx.fillRect(x0, y - 8, x1 - x0, 16);
+      cx.fillStyle = '#ffffff'; cx.fillRect(x0, y - 3, x1 - x0, 6); cx.globalAlpha = 1;
+      circle(x1, y, 14, '#ffffff');
+    }
+    return;
+  }
+  if (p.t === 'wave') {
+    const x = p.x, w = p.w, h = p.h + Math.sin(t * 30) * 3;
+    cx.globalAlpha = .35; ell(x + 14, GY - h * .4, w * .8, h * .6, B.g[1]); cx.globalAlpha = .9;
+    cx.fillStyle = B.g[0]; cx.beginPath(); cx.moveTo(x - w / 2, GY); cx.quadraticCurveTo(x - w / 4, GY - h * 1.3, x, GY - h); cx.quadraticCurveTo(x + w / 3, GY - h * .7, x + w / 2 + 18, GY); cx.closePath(); cx.fill();
+    cx.fillStyle = B.g[1]; cx.beginPath(); cx.moveTo(x - w / 3, GY); cx.quadraticCurveTo(x - w / 6, GY - h * .9, x, GY - h * .7); cx.quadraticCurveTo(x + w / 4, GY - h * .4, x + w / 3, GY); cx.closePath(); cx.fill();
+    cx.globalAlpha = 1; return;
+  }
+  if (p.t === 'drop' && p.warn > 0) {
+    // 落ちてくる場所の印
+    const a = .6 + .3 * Math.sin(t * 18);
+    cx.globalAlpha = a; ell(p.x, GY + 2, 18 * (1 - p.warn * .5), 5, '#ff3a3a'); cx.globalAlpha = 1;
+    cx.font = '800 22px "M PLUS Rounded 1c", system-ui, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#ff3a3a'; cx.fillText('！', p.x, GY - 40 - Math.sin(t * 10) * 4);
+    return;
+  }
+  if (p.t === 'drop' && !p.landed) { cx.globalAlpha = .3; ell(p.x, GY + 2, 16, 4, '#000'); cx.globalAlpha = 1; }
+  if (p.t === 'bounce') { cx.globalAlpha = .25; ell(p.x, GY + 2, 14 * Math.max(.3, 1 - (GY - p.y) / 200), 4, '#000'); cx.globalAlpha = 1; }
   if (!p.air) {
     circle(p.x, p.y, p.r, B.g[0]);
     for (let k = 0; k < 5; k++) { const a = p.rot + k * 1.2566; circle(p.x + Math.cos(a) * p.r * .6, p.y + Math.sin(a) * p.r * .6, 2.8, B.g[1]); }
@@ -2674,10 +2934,12 @@ async function share() {
 for (const id of ['share', 'share2']) document.getElementById(id).addEventListener('click', share);
 
 // ---- 図鑑 ----
-const FLY_NAME = { bee: 'ハチ', bat: 'コウモリ', bird: 'ゆきどり', ufo: 'ミニUFO', fire: 'ひのたま', cloud: 'かみなりぐも', fish: 'さかな' };
+const FLY_NAME = { bee: 'ハチ', bat: 'コウモリ', bird: 'ゆきどり', ufo: 'ミニUFO', fire: 'ひのたま', cloud: 'かみなりぐも', fish: 'さかな', candy: 'とびキャンディ', beetle: 'すなむし', comet: 'ほうきぼし' };
 const ZUKAN = [
   ...[['burr', 'いがぐり', 0], ['rock', 'いわ', 0], ['post', 'とげのくい', 0], ['shroom', 'どくキノコ', 1], ['log', 'まるた', 1], ['snowman', 'ゆきだるま', 2],
-      ['ice', 'こおりのとげ', 2], ['crystal', 'クリスタル', 3], ['lava', 'ようがん', 4], ['tower', 'ちいさなとう', 5], ['block', 'おしろのブロック', 5], ['coral', 'さんご', 6], ['shell', 'かいがら', 6]]
+      ['ice', 'こおりのとげ', 2], ['crystal', 'クリスタル', 3], ['lava', 'ようがん', 4], ['tower', 'ちいさなとう', 5], ['block', 'おしろのブロック', 5], ['coral', 'さんご', 6], ['shell', 'かいがら', 6],
+      ['cane', 'キャンディステッキ', 7], ['cake', 'カップケーキ', 7], ['gummy', 'グミベア', 7], ['cactus', 'サボテン', 8], ['pillar', 'こわれた柱', 8], ['pot', 'つぼ', 8],
+      ['meteor', 'いんせき', 9], ['antenna', 'アンテナ', 9]]
     .map(([k, name, s]) => ({ id: 'o:' + k, name, s, at: STAGES.filter(S => S.ground.includes(k)).map(S => S.name).join('、') })),
   ...STAGES.map((S, s) => ({ id: 'f:' + S.fly, name: FLY_NAME[S.fly], s, at: `${S.name}の空` })),
   ...BOSSES.map((B, i) => ({ id: 'b:' + B.id, name: B.name, s: i, at: B.secret ? 'ひみつのボス' : `ステージ ${i + 1} のボス` })),
@@ -2902,8 +3164,15 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && st 
 if (matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600) enterPlay(false);
 // ---- アップデート情報 ----
 // 更新したら VERSION を上げて、NEWS の先頭に書き足す。前と違う版を開いた人に一度だけ表示される。
-const VERSION = '1.7.1';
+const VERSION = '1.8';
 const NEWS = [
+  { v: '1.8', d: '2026年12月17日', short: '新しいステージ 3 つと、ボスの新しい攻撃', items: [
+    '新ステージ 8「おかしの国」、9「すなのいせき」、10「うちゅう」を追加。うちゅうでは ふわっとゆっくりジャンプします。',
+    '新しいボス「ケーキまじん」「サソリ大王」「メカもちロボ」を追加。',
+    'ボスの攻撃に「はねる玉」「空から落ちてくる玉」「しょうげきは」「くねくね玉」「ビーム」を追加。',
+    'ビームは「ジャンプ！」と出たらジャンプ、「ジャンプしないで！」と出たらそのままでよけられます。',
+    'これまでのボスも、本気モードになると新しい攻撃を使ってきます。',
+    '図鑑に新しい障害物と敵を追加。ひみつのボスは、ステージ 10 のボスのあとに出てくるようになりました。'] },
   { v: '1.7.1', d: '2026年12月17日', short: 'こまかい調整', items: [
     'ふたりであそぶとき、スマホの画面に「左が 1P、右が 2P」と出るようにしました。'] },
   { v: '1.7', d: '2026年12月17日', short: '新ステージ「うみのそこ」、ふたりであそぶ、ふくびきなど', items: [
