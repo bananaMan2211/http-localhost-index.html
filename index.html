@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>もちジャンプ</title>
-<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげなどのキャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざん、そらのおしろ、うみのそこ、おかしの国、すなのいせき、ふわふわジャンプのうちゅうの10ステージを走りながら障害物をよけて星を集める。各ステージの最後にはボスが登場し、ころがる玉、はねる玉、空から落ちる玉、しょうげきは、ビームなどの攻撃をよけて、光るほしで反撃してたおす。むずかしさ（かんたん・ふつう・むずかしい）とモード（ノーマル、60秒のタイムアタック、ボスラッシュ、毎日同じコースで競うきょうのコース、1つの画面で2人で遊ぶふたりであそぶ）をえらべる。星で引くふくびき、家具をかざるもちのおへや、キャラのレベル、コンボ、ひみつのボス、プレイ動画の保存もある。はじめての人むけのジャンプの練習、ベスト記録のゴースト、いっしょに走るおとも、星で買えるきせかえ、クリスマスとお正月の期間限定イベント、出会った敵がのる図鑑、記録の画像つきシェア、みんなのランキングもある。ステージごとのBGMとボス戦の曲が流れる。スマホでは全画面モードで、どこをタップしてもジャンプできる。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
+<meta name="claude:search" content="ワンタップで遊べるブラウザのよこスクロール・ジャンプゲーム。もち、まめ、ぷりん、わたげなどのキャラから選び、おかの道、ゆうぐれの森、ゆきやま、よぞら、かざん、そらのおしろ、うみのそこ、おかしの国、すなのいせき、ふわふわジャンプのうちゅうの10ステージを走りながら障害物をよけて星を集める。各ステージの最後にはボスが登場し、ころがる玉、はねる玉、空から落ちる玉、しょうげきは、ビームなどの攻撃をよけて、光るほしで反撃してたおす。むずかしさ（かんたん・ふつう・むずかしい）とモード（ノーマル、60秒のタイムアタック、ボスラッシュ、毎日同じコースで競うきょうのコース、1つの画面で2人で遊ぶふたりであそぶ、遊んだ人みんなのダメージを合わせて でっかいスイカ大王をたおす みんなでボス）をえらべる。みんなでボスをたおすと新キャラのスイカがもらえる。星で引くふくびき、家具をかざるもちのおへや、キャラのレベル、コンボ、ひみつのボス、プレイ動画の保存もある。はじめての人むけのジャンプの練習、ベスト記録のゴースト、いっしょに走るおとも、星で買えるきせかえ、クリスマスとお正月の期間限定イベント、出会った敵がのる図鑑、記録の画像つきシェア、みんなのランキングもある。ステージごとのBGMとボス戦の曲が流れる。スマホでは全画面モードで、どこをタップしてもジャンプできる。エンドレスランナー、ジャンプアクション、ミニゲームとも呼ばれる。">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
@@ -22,6 +22,15 @@ h1{font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0;font-weight:800;lett
 .stage{border:4px solid var(--edge);border-radius:22px;overflow:hidden;box-shadow:0 8px 0 var(--edge);touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer;background:#7cc8ff}
 canvas{display:block}
 #cv{width:100%;aspect-ratio:16/9}
+.raid-box{margin:10px 0 4px;padding:10px 14px;border:3px solid var(--edge);border-radius:14px;background:#f2fbe8}
+.raid-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 6px;font-weight:800}
+.raid-t b{color:#2f7a33;font-size:1.1em}
+.raid-bar{height:14px;border-radius:7px;background:rgba(30,15,40,.18);overflow:hidden}
+.raid-bar i{display:block;height:100%;background:linear-gradient(#ff7a7a,#e8413a);border-radius:7px;transition:width .4s}
+.raid-me{margin:6px 0 0;font-weight:700}
+.raid-note{margin:4px 0 0;font-size:.85em;opacity:.8}
+.raid-top{margin:6px 0 0;padding:0;list-style:none;font-size:.9em}
+.raid-top li.me{font-weight:800;color:#e8413a}
 @media(max-width:560px){#cv{aspect-ratio:4/3}}
 .bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
 button{font:800 16px/1.3 "M PLUS Rounded 1c",system-ui,sans-serif;min-height:48px;padding:0 22px;border-radius:14px;border:3px solid var(--edge);background:var(--card);color:var(--ink);cursor:pointer;box-shadow:0 4px 0 var(--edge)}
@@ -242,6 +251,13 @@ body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(i
     <div class="grid" id="diffs"></div>
     <h2>モード</h2>
     <div class="grid" id="modes"></div>
+    <div class="raid-box" id="raidBox" hidden>
+      <p class="raid-t"><b>スイカ大王</b><span id="raidLeft"></span></p>
+      <div class="raid-bar"><i id="raidBar"></i></div>
+      <p class="raid-me" id="raidMe"></p>
+      <p class="raid-note">遊んだ人みんなのダメージを合わせてたおす、でっかいボス。光るほしで反撃しよう。たおすと、1 回でもダメージを入れた人に新キャラ「スイカ」がとどく。</p>
+      <ol class="raid-top" id="raidTop" hidden></ol>
+    </div>
     <p class="tut-row"><button type="button" id="tutBtn">ジャンプの練習をする</button></p>
   </fieldset>
 
@@ -276,7 +292,7 @@ body.play #pad .daily-pad{font-size:14px;color:var(--ink);background:color-mix(i
   <section class="how">
     <div><h3>タップでジャンプ</h3><p>画面かボタンをタップ。パソコンならスペースキーか ↑ キー。空中でもう一回押すと 2 段ジャンプ。</p></div>
     <div><h3>ステージの最後にボス</h3><p>300 点ぶん進むとボスが登場。投げてくるものをよけて、光るほしを取ると反撃！たおすと次のステージへ進み、次からはそこから始められる。ビームは「ジャンプ！」と出たらジャンプ、「ジャンプしないで！」と出たらそのまま。「！」の印には空から落ちてくるよ。</p></div>
-    <div><h3>むずかしさとモード</h3><p>かんたんはゆっくりでハートつき。タイムアタックは 60 秒で点を競う。ボスラッシュはボスが次々に出てくる。</p></div>
+    <div><h3>むずかしさとモード</h3><p>かんたんはゆっくりでハートつき。タイムアタックは 60 秒で点を競う。ボスラッシュはボスが次々に出てくる。みんなでボスは、遊んだ人みんなで でっかいスイカ大王をたおす。「ドスンがくる！」と出たらジャンプ。</p></div>
     <div><h3>空の敵はくぐる</h3><p>ハチやコウモリは空を飛んでいるので、ジャンプせずに下を通りぬけよう。星は 1 個 10 点。</p></div>
   </section>
 </main>
@@ -329,7 +345,10 @@ const CHARS = [
     lock: { t: 'ミッションを 6 個たっせいする', ok: () => done.size >= 6 } },
   // 星で買えるキャラ: price=必要な星の数 dive=空中でタップすると急降下 hover=2 段目のあと少し止まれる
   { id: 'pen',   name: 'ペンギン', desc: '空中でタップすると急降下できる',         r: 21, g: 2250, j: 760, j2: 0,   n: 1, dive: true,  price: 250 },
-  { id: 'tori',  name: 'ことり',   desc: '2 段目のジャンプのあと、ふわっと止まれる', r: 19, g: 2200, j: 740, j2: 560, n: 2, hover: true, price: 350 }
+  { id: 'tori',  name: 'ことり',   desc: '2 段目のジャンプのあと、ふわっと止まれる', r: 19, g: 2200, j: 740, j2: 560, n: 2, hover: true, price: 350 },
+  // みんなでボス「スイカ大王」を、みんなでたおすともらえるキャラ（1 回でもダメージを入れた人だけ）
+  { id: 'suika', name: 'スイカ',   desc: 'おもくて高く飛ぶ。星の点が 1.5 倍', r: 23, g: 2500, j: 830, j2: 700, n: 2, starX: 1.5, raid: true,
+    lock: { t: 'みんなでスイカ大王をたおす', ok: () => raid.won && raid.mine > 0 } }
 ];
 // ステージ: ground=地面の障害物 fly=空の敵 deco=背景の木 wx=天気
 const STAGES = [
@@ -394,6 +413,8 @@ const DAILY_REWARD = 30;   // 今日のお題をクリアしたときにもら�
 // atk=いつもの攻撃 atk2=本気モードでふえる攻撃
 //   roll=地面をころがる玉 air=空を飛ぶ玉 bounce=はねる玉 rain=空から落ちてきて地面をころがる
 //   wave=地面を走るしょうげきは zig=くねくね飛ぶ玉 beam=ビーム（下ならジャンプ、上ならジャンプしない）
+//   seed=たねマシンガン（小さなたねが 3 つ続けて来る） stomp=ドスン（ボスがはねて地面がゆれる。空中にいればよけられる）
+//   big=大玉ころがし（大きな玉がはねながら来る）
 const BOSSES = [
   { id: 'acorn',  name: 'ドングリ大王',     g: ['#8a5a23', '#e0b860'], a: ['#7a4a22', '#ffcf7a'], hy: 0,   atk: ['roll', 'air'], atk2: ['bounce'] },
   { id: 'shroom', name: 'おばけキノコ',     g: ['#e0453a', '#ffffff'], a: ['#a66bff', '#e2ccff'], hy: 0,   atk: ['roll', 'air'], atk2: ['rain'] },
@@ -406,8 +427,11 @@ const BOSSES = [
   { id: 'scorp',  name: 'サソリ大王',       g: ['#c0782a', '#ffd08a'], a: ['#9a4a20', '#ffb36b'], hy: 0,   atk: ['roll', 'wave', 'zig'], atk2: ['rain', 'bounce'] },
   { id: 'robo',   name: 'メカもちロボ',     g: ['#8f98b8', '#ffe36b'], a: ['#4ae0ff', '#c9f6ff'], hy: -20, atk: ['air', 'beam', 'zig'], atk2: ['rain', 'wave', 'bounce'] },
   // secret=最後のボスをたおしたあとに出る、ひみつのボス
-  { id: 'yami',   name: 'やみもち',         g: ['#2a1a40', '#c06bff'], a: ['#ff4a8a', '#ffd1e3'], hy: -20, secret: true, atk: ['roll', 'air', 'bounce', 'zig'], atk2: ['rain', 'wave', 'beam'] }
+  { id: 'yami',   name: 'やみもち',         g: ['#2a1a40', '#c06bff'], a: ['#ff4a8a', '#ffd1e3'], hy: -20, secret: true, atk: ['roll', 'air', 'bounce', 'zig'], atk2: ['rain', 'wave', 'beam'] },
+  // raid=モード「みんなでボス」だけに出る、でっかいボス。10 種類の攻撃をぜんぶ使う
+  { id: 'suika',  name: 'スイカ大王',       g: ['#2f8f3a', '#a8e07a'], a: ['#ff4a5a', '#ffd1d6'], hy: 0,   raid: true, atk: ['roll', 'air', 'bounce', 'zig', 'rain', 'wave', 'beam', 'seed', 'stomp', 'big'] }
 ];
+const RAID_I = BOSSES.findIndex(b => b.raid);
 const SECRET = BOSSES.findIndex(b => b.secret);
 const BOSS_HP = 3;          // ボスの体力（後ろのステージほど少しずつふえる）
 const BOSS_POINT = 100;     // たおしたときの点（ステージ番号をかける）
@@ -423,8 +447,13 @@ const MODES = [
   { id: 'time',   name: 'タイムアタック', desc: '60 秒でどこまで点をとれるか' },
   { id: 'rush',   name: 'ボスラッシュ',   desc: 'ボスが次々に出てくる' },
   { id: 'today',  name: 'きょうのコース', desc: '今日はみんな同じコース。ステージ 1・ふつうで勝負' },
-  { id: 'duo',    name: 'ふたりであそぶ', desc: '1 つの画面で 2 人で走る。左半分と右半分をタップ' }
+  { id: 'duo',    name: 'ふたりであそぶ', desc: '1 つの画面で 2 人で走る。左半分と右半分をタップ' },
+  { id: 'raid',   name: 'みんなでボス',   desc: 'でっかいスイカ大王を、遊んだ人みんなでたおす' }
 ];
+// みんなでボス: hp=みんなで削る体力（公開サイト） solo=ネットにつながらない画面で、ひとりで削る体力 dmg=はんげき 1 回のダメージ
+const RAID = { id: 'suika1', hp: 50000, solo: 3000, practice: 300, dmg: { easy: 8, normal: 10, hard: 13 } };
+let raidNet = null; // 公開サイトでは、みんなの体力をサーバーとやりとりする
+let runRaid = 0, raidBusy = false, raidAt = 0;
 const TIME_LIMIT = 60;      // タイムアタックの秒数
 const RUSH_LEN = 40;        // ボスラッシュでボスが出るまでのきょり
 // おとも: price=必要な星の数
@@ -513,8 +542,11 @@ let tutDone = load('mochiTut') !== null || best > 0;
 try { charXp = JSON.parse(load('mochiCharXp') || '{}') || {}; } catch (e) {}
 let ghosts = {};
 try { ghosts = JSON.parse(load('mochiGhost') || '{}') || {}; } catch (e) {}
+// みんなでボスの記録 mine=自分のダメージ pend=まだ送っていないダメージ dmg=みんなのダメージ（わかっている分） won=たおした
+let raid = { id: RAID.id, mine: 0, pend: 0, dmg: 0, hp: 0, won: false, top: [] };
+try { const o = JSON.parse(load('mochiRaid') || 'null'); if (o && o.id === RAID.id) raid = Object.assign(raid, o); } catch (e) {}
 const MODE = () => MODES[mi].id, DF = () => MODE() === 'today' ? DIFFS[1] : DIFFS[di];
-const duo = () => MODE() === 'duo', startS = () => MODE() === 'today' ? 0 : s0;
+const duo = () => MODE() === 'duo', raidM = () => MODE() === 'raid', startS = () => MODE() === 'today' || MODE() === 'raid' ? 0 : s0;
 // きょうのコース: 日付で決まる乱数で、だれが遊んでも同じ順番で障害物が出る
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function seeded(str) {
@@ -528,7 +560,7 @@ const crnd = (a, b) => a + crng() * (b - a);
 // ふたりであそぶ: 2P のキャラ（1P とちがうキャラ。まめがいればまめ）
 const P2 = { x: 196, y: GY - 16, vy: 0, r: 16, jumps: 0, sq: 0, dead: false, hover: 0, d: 0, stars: 0, ci: 1 };
 P.d = 0; P.stars = 0;
-const stageLen = () => MODE() === 'rush' ? RUSH_LEN : CONFIG.stageLen;
+const stageLen = () => MODE() === 'rush' ? RUSH_LEN : MODE() === 'raid' ? 14 : CONFIG.stageLen;
 const gkey = () => `${DIFFS[di].id}-${s0}`;
 const tutNext = () => (wantTut || !tutDone) && MODE() === 'normal';
 // 友だちのゴースト（URL の ?vs=1&n=名前&s=点&d=きょり&c=キャラ&f=むずかしさ&o=スタート&y=高さ）
@@ -672,7 +704,7 @@ function reset() {
   items = []; pops = []; itemCd = 1400; bonus = 0; shield = false; hurt = 0; for (const k in eff) eff[k] = 0;
   combo = 0; comboT = 0; bestCombo = 0; nearN = 0; runSecret = false; secretCd = 0; runLv = lvOf(ch.id);
   boss = null; proj = []; pstars = []; shots = []; stageStart = 0; bossLoop = 0;
-  shield = !!ch.shield || DF().id === 'easy' || runLv >= 10; runBoss = 0; runSmash = 0; runItems = 0; runJumps = 0; recMsg = '';
+  shield = !!ch.shield || DF().id === 'easy' || runLv >= 10 || MODE() === 'raid'; runBoss = 0; runRaid = 0; runSmash = 0; runItems = 0; runJumps = 0; recMsg = '';
   stg = startS(); banner = null; gap = 420; P.x = 120; P.r = ch.r; P.y = GY - P.r; P.vy = 0; P.jumps = 0; P.sq = 0; P.dead = false;
   timeLeft = TIME_LIMIT; rt = 0; ghRec = []; ghPassed = false; endBy = ''; tut = null;
   gims = []; storm = null; runSpring = 0; runWarp = 0; vsMsg = ''; P.hover = 0;
@@ -823,7 +855,7 @@ function begin() {
   if (!playedOnce) { playedOnce = true; track('play', '遊んだ人（ページを開いて1回目のプレイ）'); }
   track('game', 'ゲームをはじめた回数');
   played.add(CHARS[ci].id); save('mochiPlayed', JSON.stringify([...played]));
-  if (CHARS.filter(c => !c.price).every(c => played.has(c.id))) award('allch');
+  if (CHARS.filter(c => !c.price && !c.raid).every(c => played.has(c.id))) award('allch');
 }
 function press(side = 1) {
   if (paused) { paused = false; hideToast(); return; }
@@ -923,6 +955,7 @@ const flyY = o => o.y + o.h / 2 + Math.sin(t * 5 + o.ph) * 10;
 
 function die(by = 'crash') {
   if (st !== 'play') return;
+  if (raidM()) { raidOver(by); return; }
   if (duo()) {
     endBy = 'duo'; st = 'over'; overAt = t; pick.disabled = false; flushToasts();
     const a = duoPts(P), b = duoPts(P2);
@@ -1020,6 +1053,7 @@ function bump(o) {
 // ---- ボス ----
 function startBoss(i = stg) {
   const B = BOSSES[i];
+  if (B.raid) { startRaidBoss(i); return; }
   const hp = BOSS_HP + Math.floor(i / 2) + bossLoop + (B.secret ? 1 : 0);
   reg('b:' + B.id);
   boss = { i, hp, max: hp, x: W + 160, y: GY - 80 + B.hy, t: 0, atk: 1.2, n: 0, hit: 0, dying: 0, toss: 0, p2: DF().id === 'hard' || !!B.secret };
@@ -1031,18 +1065,25 @@ function startBoss(i = stg) {
 function updBoss(dt) {
   const b = boss, B = BOSSES[b.i];
   b.t += dt; b.hit = Math.max(0, b.hit - dt); b.toss = Math.max(0, b.toss - dt);
+  if (b.raid) {
+    if (!raid.won) { b.max = raidHp(); b.hp = raidLeft() - runRaid; }
+    // ドスン: 落ちてくるまでのあいだ、ボスが高くはねる
+    const sp = proj.find(p => p.t === 'stomp' && p.warn > 0);
+    b.lift = sp ? 120 * Math.sin(Math.PI * (1 - sp.warn / sp.w0)) : Math.max(0, (b.lift || 0) - dt * 600);
+  }
   if (b.dying > 0) {
     b.dying -= dt; b.y += 90 * dt;
     if (Math.random() < .4) for (let k = 0; k < 4; k++) parts.push({ x: b.x + rnd(-60, 60), y: b.y + rnd(-60, 40), vx: rnd(-200, 200), vy: rnd(-300, -60), l: .6, m: .6, c: k % 2 ? '#ffd23f' : '#ffffff', r: rnd(3, 7) });
     if (b.dying <= 0) endBoss();
     return;
   }
-  b.x += (W - 120 - b.x) * Math.min(1, dt * 2.2);
+  b.x += ((b.raid ? W - 60 - 59 * b.sc : W - 120) - b.x) * Math.min(1, dt * 2.2);
   if (b.t < 1.8) return;
   b.atk -= dt;
   if (b.atk <= 0) {
     b.n++; b.toss = .3;
-    if (b.n % 3 === 0) { pstars.push({ x: b.x - 60, y: GY - 108, ph: rnd(0, 6) }); b.atk = 1.4; beep(880, .15, 'triangle', 1320, .05); }
+    if (b.raid && b.n % 10 === 5 && !shield && !items.some(it => it.k === 'heart')) items.push({ k: 'heart', x: W + 40, y: GY - 110 }); // みんなでボスでは、ときどきハートがとんでくる
+    if (b.n % 3 === 0) { pstars.push({ x: b.x - (b.raid ? 62 * b.sc + 10 : 60), y: GY - 108, ph: rnd(0, 6) }); b.atk = 1.4; beep(880, .15, 'triangle', 1320, .05); }
     else {
       // さいしょの 1 回はころがる玉。あとはボスごとの攻撃からえらぶ（同じのが 3 回続かない）
       const list = (B.atk || ['roll', 'air']).concat(b.p2 ? (B.atk2 || []) : []);
@@ -1050,7 +1091,7 @@ function updBoss(dt) {
       if (b.n > 1 && a === b.last && a === b.last2) a = list.find(x => x !== a) || a;
       b.last2 = b.last; b.last = a;
       const wait = bossAttack(b, a);
-      b.atk = Math.max(1.05, 1.75 - Math.min(6, b.i) * .12) * rnd(.95, 1.25) * (b.p2 ? .72 : 1) + wait;
+      b.atk = (b.raid ? 1.3 : Math.max(1.05, 1.75 - Math.min(6, b.i) * .12)) * rnd(.95, 1.25) * (b.p2 ? (b.raid ? .82 : .72) : 1) + wait;
     }
   }
   const pv = (360 + Math.min(6, b.i) * 40) * DF().pv * (b.p2 ? 1.15 : 1);
@@ -1063,19 +1104,19 @@ function updBoss(dt) {
     [784, 988, 1175].forEach((f, k) => setTimeout(() => beep(f, .1, 'square', f * 1.3, .06), k * 50));
   }
   for (const s of shots) {
-    const tx = b.x, ty = b.y + Math.sin(t * 2) * 6, d = Math.hypot(tx - s.x, ty - s.y), v = 900 * dt;
-    if (d < 40) { s.done = true; hitBoss(); }
+    const tx = b.x, ty = b.y - (b.lift || 0) + Math.sin(t * 2) * 6, d = Math.hypot(tx - s.x, ty - s.y), v = 900 * dt;
+    if (d < (b.raid ? 70 : 40)) { s.done = true; hitBoss(); }
     else { s.x += (tx - s.x) / d * v; s.y += (ty - s.y) / d * v; }
     parts.push({ x: s.x, y: s.y, vx: rnd(-40, 40), vy: rnd(-40, 40), l: .25, m: .25, c: '#ffe14d', r: 3 });
   }
-  proj = proj.filter(p => p.x > -80 && !p.broken && !(p.t === 'beam' && p.life <= 0));
+  proj = proj.filter(p => p.x > -80 && !p.broken && !((p.t === 'beam' || p.t === 'stomp') && p.life <= 0));
   pstars = pstars.filter(p => p.x > -40 && !p.got);
   shots = shots.filter(s => !s.done);
 }
 
 // ボスの攻撃を出す。もどり値は、次の攻撃までに足す待ち時間
 function bossAttack(b, a) {
-  const x0 = b.x - 60;
+  const x0 = b.x - (b.raid ? 62 * b.sc : 60);
   if (a === 'roll' || a === 'air') {
     const air = a === 'air';
     proj.push({ k: 'proj', t: a, bi: b.i, air, x: x0, y: air ? GY - 122 : GY - 15, r: air ? 12 : 15, rot: 0 });
@@ -1096,8 +1137,8 @@ function bossAttack(b, a) {
   if (a === 'rain') {
     // 空から落ちてくる。落ちる場所に印が出て、地面に落ちたらころがってくる
     const n = b.p2 ? 3 : 2, xs = [];
-    for (let k = 0; k < n; k++) { const x = P.x + 230 + k * 150; if (x < b.x - 110) xs.push(x); }
-    if (!xs.length) xs.push(Math.min(P.x + 230, b.x - 110));
+    for (let k = 0; k < n; k++) { const x = P.x + 230 + k * 150; if (x < x0 - 50) xs.push(x); }
+    if (!xs.length) xs.push(Math.min(P.x + 230, x0 - 50));
     for (const x of xs) proj.push({ k: 'proj', t: 'drop', bi: b.i, x, y: -30, vy: 0, warn: .8, r: 13, rot: 0, landed: false });
     beep(700, .2, 'triangle', 350, .06); return .5;
   }
@@ -1107,9 +1148,37 @@ function bossAttack(b, a) {
     proj.push({ k: 'proj', t: 'beam', bi: b.i, x: x0 - 20, y: low ? GY - 20 : GY - 112, low, warn: 1.05, life: .5, r: 10, rot: 0 });
     beep(low ? 520 : 880, .5, 'sine', low ? 400 : 1100, .05); return .7;
   }
+  if (a === 'seed') {
+    // たねマシンガン: 小さなたねが 3 つ、地面すれすれを続けて飛んでくる。1 回のジャンプでまとめてこえよう
+    for (let k = 0; k < 3; k++) proj.push({ k: 'proj', t: 'seed', bi: b.i, x: x0, y: GY - 12, r: 8, rot: 0, wait: k * .16 });
+    [0, 160, 320].forEach(ms => setTimeout(() => beep(620, .05, 'square', 380, .05), ms)); return .5;
+  }
+  if (a === 'stomp') {
+    // ドスン: ボスが高くはねて、落ちたときに地面がゆれる。そのとき空中にいればだいじょうぶ
+    proj.push({ k: 'proj', t: 'stomp', bi: b.i, x: x0, y: GY, r: 0, warn: 1.1, w0: 1.1, life: .2, rot: 0 });
+    beep(180, .5, 'sine', 520, .05); return .9;
+  }
+  if (a === 'big') {
+    // 大玉ころがし: 大きな玉が、はねながらころがってくる
+    proj.push({ k: 'proj', t: 'big', bi: b.i, x: x0, y: GY - 34, r: 34, ph: 0, rot: 0 });
+    beep(110, .35, 'sawtooth', 70, .08); return .3;
+  }
   return 0;
 }
 function moveProj(p, pv, dt) {
+  if (p.wait > 0) { p.wait -= dt; return; }
+  if (p.t === 'seed') { p.x -= pv * 1.15 * dt; p.rot -= dt * 12; return; }
+  if (p.t === 'big') { p.x -= pv * .85 * dt; p.ph += dt * 5; p.y = GY - p.r - Math.abs(Math.sin(p.ph)) * 46; p.rot -= pv * .85 * dt / p.r; return; }
+  if (p.t === 'stomp') {
+    if (p.warn > 0) {
+      p.warn -= dt;
+      if (p.warn <= 0) {
+        shake = .6; buzz(90); beep(70, .5, 'sawtooth', 40, .12); setTimeout(() => beep(55, .4, 'triangle', 35, .1), 80);
+        for (let k = 0; k < 14; k++) puff(rnd(0, W), GY, 1, '#e8c9a4');
+      }
+    } else p.life -= dt;
+    return;
+  }
   if (p.t === 'bounce') {
     p.x -= pv * .78 * dt; p.vy += 1150 * dt; p.y += p.vy * dt; p.rot -= pv * dt / 15;
     if (p.y > GY - p.r) { p.y = GY - p.r; p.vy = -560; puff(p.x, GY, 3, '#ffffff'); }
@@ -1128,6 +1197,8 @@ function moveProj(p, pv, dt) {
   } else { p.x -= pv * dt; p.rot -= pv * dt / 15; }
 }
 function projHit(p) {
+  if (p.wait > 0) return false;
+  if (p.t === 'stomp') return p.warn <= 0 && p.life > 0 && P.y >= GY - P.r - 8;
   if (p.t === 'beam') return p.warn <= 0 && p.life > 0 && P.x < p.x && Math.abs(P.y - p.y) < P.r * .8 + 9;
   if (p.t === 'wave') { const nx = Math.max(p.x - p.w / 2, Math.min(P.x, p.x + p.w / 2)), ny = Math.max(GY - p.h, P.y); return (P.x - nx) ** 2 + (P.y - ny) ** 2 < (P.r * .8) ** 2; }
   if (p.t === 'drop' && p.warn > 0) return false;
@@ -1137,6 +1208,7 @@ function projHit(p) {
 function hitBoss() {
   const b = boss;
   if (!b || b.dying) return;
+  if (b.raid) { raidHit(b); return; }
   b.hp--; b.hit = .45; shake = .25; buzz(30);
   if (!b.p2 && b.hp > 0 && b.hp <= b.max / 2) { b.p2 = true; shake = .45; pops.push({ text: '本気モード！', c: '#ff5a5a', x: b.x - 40, y: b.y - 100, l: 1.8 }); setTimeout(() => beep(90, .5, 'sawtooth', 55, .1), 200); }
   for (let k = 0; k < 16; k++) parts.push({ x: b.x - 30, y: b.y, vx: rnd(-260, 120), vy: rnd(-300, 60), l: .5, m: .5, c: k % 2 ? '#ffe14d' : '#ffffff', r: rnd(3, 6) });
@@ -1151,6 +1223,7 @@ function hitBoss() {
 }
 
 function endBoss() {
+  if (boss.raid) { boss = null; proj = []; pstars = []; shots = []; die('raid'); return; }
   const last = STAGES.length - 1, was = boss.i;
   boss = null; proj = []; pstars = []; shots = [];
   stageStart = Math.floor(dist / 20); gap = 500; itemCd = 0;
@@ -1169,6 +1242,110 @@ function endBoss() {
     banner = { text: 'ボスをたおした！', sub: bossLoop === 1 ? '全ステージクリア！まだまだ続くよ' : `${bossLoop} 回目のクリア！`, t: 3 };
   }
 }
+
+// ---- みんなでボス ----
+const fmt = n => Math.max(0, Math.floor(n)).toLocaleString('ja-JP');
+const raidHp = () => raidNet ? raid.hp || RAID.hp : RAID.solo;
+// のこりの体力（自分のまだ送っていない分もひく）
+const raidLeft = () => raidHp() - raid.dmg - (raidNet ? raid.pend : 0);
+function raidSave() { save('mochiRaid', JSON.stringify(raid)); }
+function startRaidBoss(i) {
+  const B = BOSSES[i], sc = W < 640 ? 1.4 : 1.8;
+  reg('b:' + B.id);
+  const max = raid.won ? RAID.practice : raidHp(), hp = raid.won ? max : raidLeft();
+  boss = { i, raid: true, sc, hp, max, x: W + 260, y: GY - 58 * sc, t: 0, atk: 1.4, n: 0, hit: 0, dying: 0, toss: 0, lift: 0, p2: !raid.won && hp <= max / 2 };
+  banner = raid.won ? { text: 'スイカ大王（れんしゅう）', sub: 'みんなでたおしたボスと、もう一回あそべる', t: 3 }
+    : { text: 'みんなでボス　スイカ大王', sub: '光るほしで反撃！ダメージはみんなで合わせるよ', t: 3 };
+  [131, 123, 117, 110, 98].forEach((f, k) => setTimeout(() => beep(f, .3, 'sawtooth', f * .85, .09), k * 240));
+}
+function raidHit(b) {
+  const d = RAID.dmg[DF().id] || 10;
+  runRaid += d; b.hit = .45; shake = .3; buzz(30);
+  if (raid.won) b.hp -= d; else b.hp = raidLeft() - runRaid;
+  pops.push({ text: `-${d}`, c: '#ffe14d', x: b.x - 30, y: b.y - (b.lift || 0) - 62 * b.sc, l: 1.2 });
+  for (let k = 0; k < 18; k++) parts.push({ x: b.x - 40 * b.sc, y: b.y - (b.lift || 0), vx: rnd(-280, 120), vy: rnd(-320, 60), l: .55, m: .55, c: ['#ff4a5a', '#2f8f3a', '#ffe14d', '#2a1a10'][k % 4], r: rnd(3, 6) });
+  beep(140, .25, 'sawtooth', 70, .1);
+  if (!b.p2 && b.hp > 0 && b.hp <= b.max / 2) { b.p2 = true; shake = .5; pops.push({ text: '本気モード！', c: '#ff5a5a', x: b.x - 40, y: b.y - 62 * b.sc - 30, l: 1.8 }); setTimeout(() => beep(90, .5, 'sawtooth', 55, .1), 200); }
+  if (b.hp <= 0) {
+    b.dying = 2.4; proj = []; pstars = []; shots = [];
+    banner = { text: 'とどめ！', sub: raid.won ? 'れんしゅうクリア！' : 'スイカ大王をたおした！', t: 2.4 };
+    [523, 659, 784, 1046, 1318].forEach((f, k) => setTimeout(() => beep(f, .2, 'square', f, .07), 300 + k * 150));
+  }
+}
+// みんなでボスのゲームオーバー（by='raid' はたおしたとき）
+function raidOver(by) {
+  endBy = by === 'raid' ? 'raidwin' : 'raid'; st = 'over'; overAt = t; pick.disabled = false; flushToasts();
+  if (by === 'crash') { P.dead = true; shake = .35; puff(P.x, P.y, 18, '#ffd0dc'); beep(300, .4, 'sawtooth', 60, .1); buzz(120); }
+  else [784, 988, 1175, 1568, 2093].forEach((f, i) => setTimeout(() => beep(f, .16, 'square', f, .06), i * 120));
+  const d = runRaid, practice = raid.won;
+  if (d > 0 && !practice) {
+    raid.mine += d;
+    if (raidNet) raid.pend += d; else raid.dmg += d;
+    raidSave();
+  }
+  if (d > 0) {
+    const id = CHARS[ci].id, before = lvOf(id);
+    charXp[id] = (charXp[id] || 0) + Math.floor(d / 5); save('mochiCharXp', JSON.stringify(charXp));
+    const after = lvOf(id);
+    if (after > before) { report(`${CHARS[ci].name}が Lv.${after} になった！`); renderChars(); }
+    if (after >= 5) award('lv5');
+  }
+  vsMsg = practice ? 'れんしゅうのダメージは数えないよ'
+    : d <= 0 ? '光るほしを取ると、ボスにダメージを入れられるよ'
+    : raidLeft() <= 0 ? 'みんなでスイカ大王をたおした！'
+    : `${raidNet ? 'みんなの ' : ''}のこり体力 ${fmt(raidLeft())}（あなたの合計 ${fmt(raid.mine)}）`;
+  track('raid', 'みんなでボスであそんだ回数');
+  save('mochiStarsAll', totalStars); save('mochiWallet', wallet); renderHats(); recEnd();
+  if (zkDirty) renderZukan();
+  raidWonCheck(); raidPanel(); raidFlush();
+}
+function raidWonCheck() {
+  if (!raid.won && raid.dmg >= raidHp()) {
+    raid.won = true; raidSave();
+    report(raid.mine > 0 ? 'みんなでスイカ大王をたおした！新キャラ「スイカ」がとどいたよ' : 'みんながスイカ大王をたおした！');
+  }
+  checkUnlocks();
+}
+// まだ送っていないダメージを送る（1 回 1000 まで。のこりはあとで送る）
+async function raidFlush() {
+  if (!raidNet || raid.pend <= 0 || raidBusy) return;
+  raidBusy = true;
+  const n = Math.min(1000, raid.pend);
+  try { await raidNet.send(n); raid.pend -= n; raid.dmg += n; raidSave(); } catch (e) {}
+  raidBusy = false;
+  await raidRefresh();
+}
+async function raidRefresh() {
+  if (raidNet) {
+    try {
+      const r = await raidNet.load();
+      raid.dmg = Math.max(0, r.dmg); raid.hp = r.hp > 0 ? r.hp : 0; raid.top = r.top || []; raidAt = Date.now(); raidSave();
+    } catch (e) {}
+  }
+  raidWonCheck(); raidPanel();
+}
+function raidPanel() {
+  const box = document.getElementById('raidBox');
+  if (!box) return;
+  box.hidden = MODE() !== 'raid';
+  const hp = raidHp(), left = Math.max(0, raidLeft());
+  document.getElementById('raidLeft').textContent = raid.won ? 'みんなでたおした！' : `のこり ${fmt(left)} / ${fmt(hp)}`;
+  document.getElementById('raidBar').style.width = (raid.won ? 0 : Math.min(100, left / hp * 100)) + '%';
+  document.getElementById('raidMe').textContent = `あなたのダメージ ${fmt(raid.mine)}${raid.pend > 0 ? `（${fmt(raid.pend)} は送るのを待っています）` : ''}`
+    + (raidNet ? '' : '。この画面では、ひとりでたおすボスになります');
+  const top = document.getElementById('raidTop');
+  top.replaceChildren(...raid.top.map((r, i) => {
+    const li = document.createElement('li'); if (r.me) li.className = 'me';
+    li.textContent = `${i + 1}. ${r.name}${r.me ? '（あなた）' : ''}　${fmt(r.dmg)}`; return li;
+  }));
+  top.hidden = !raid.top.length;
+}
+setInterval(() => {
+  if (st === 'play') return;
+  if (raid.pend > 0) raidFlush();
+  else if (raidNet && MODE() === 'raid' && Date.now() - raidAt > 60000) raidRefresh();
+}, 20000);
+setTimeout(raidRefresh, 0);
 
 function nextStage(si) {
   stg = si; fade = .8; sgEl.textContent = si + 1;
@@ -1210,7 +1387,7 @@ function update(dt) {
       P.y = GY - P.r; P.vy = 0; P.jumps = 0;
     }
     if (tut) tutTick();
-    else if (!boss && !secretCd && dist / 20 < stageStart + stageLen()) { gap -= dx; itemCd -= dx; if (gap <= 0) spawn(); }
+    else if (!boss && !secretCd && !raidM() && dist / 20 < stageStart + stageLen()) { gap -= dx; itemCd -= dx; if (gap <= 0) spawn(); }
     if (secretCd > 0 && (secretCd -= dt) <= 0) { secretCd = 0; obs = obs.filter(o => o.x < P.x); startBoss(SECRET); }
     if (comboT > 0 && (comboT -= dt) <= 0) combo = 0;
     if (duo()) { if (P.dead) P.x -= dx; duoTick(dt, dx, water); }
@@ -1230,7 +1407,7 @@ function update(dt) {
       storm.t -= dt; storm.fl = Math.max(0, storm.fl - dt * 3);
       if ((storm.nx -= dt) <= 0) { storm.fl = 1; storm.nx = rnd(2, 4.5); storm.bx = rnd(W * .2, W * .9); thunder(); }
       if (storm.t <= 0) storm = null;
-    } else if (!tut && !boss && !banner && !water && !duo() && !['snow', 'ember', 'stars', 'sand'].includes(STAGES[stg].wx) && Math.random() < dt / 45) {
+    } else if (!tut && !boss && !banner && !water && !duo() && !raidM() && !['snow', 'ember', 'stars', 'sand'].includes(STAGES[stg].wx) && Math.random() < dt / 45) {
       storm = { t: 12, fl: 0, nx: 1.5, bx: 0 }; banner = { text: 'あめがふってきた！', sub: 'かみなりで暗くなるよ', t: 2 };
     }
     for (const c of coins) {
@@ -1269,12 +1446,12 @@ function update(dt) {
     obs = obs.filter(o => !o.broken);
     if (boss && st === 'play') updBoss(dt);
     const ds = Math.floor(dist / 20);
-    score = duo() ? 0 : Math.floor((ds + stars * CONFIG.starPoint * (ch.starX || 1) + bonus) * DF().x);
+    score = duo() || raidM() ? 0 : Math.floor((ds + stars * CONFIG.starPoint * (ch.starX || 1) + bonus) * DF().x);
     scoreMissions(); checkDaily(); checkWeekly();
     if (MODE() === 'normal') { const gi = Math.floor(rt * 10); while (ghRec.length <= gi && ghRec.length < 6000) ghRec.push(Math.max(0, Math.round(GY - P.r - P.y))); }
     if (gh && !ghPassed && st === 'play' && dist > gh.d) { ghPassed = true; pop(`${gh.friend ? gh.n + 'の' : 'ベストの'}地点をこえた！`, '#ffe14d'); chime(); }
     if (duo()) { if (st === 'play' && ds >= stageStart + stageLen()) { stageStart = ds; nextStage((stg + 1) % STAGES.length); } }
-    else if (!boss && !tut && !secretCd && st === 'play' && ds >= stageStart + stageLen() && !obs.some(o => o.x > P.x)) startBoss();
+    else if (!boss && !tut && !secretCd && st === 'play' && ds >= stageStart + stageLen() && !obs.some(o => o.x > P.x)) startBoss(raidM() ? RAID_I : stg);
     if (MODE() === 'time' && st === 'play') { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; die('time'); } }
   } else if (st === 'over') {
     P.vy += ch.g * dt; P.y = Math.min(GY - P.r, P.y + P.vy * dt);
@@ -1831,6 +2008,17 @@ function body(ch, r, rx, ry, dead, blink) {
     ell(-rx * .95, ry * .15, rx * .2, ry * .45, '#26304a', .35); ell(rx * .95, ry * .15, rx * .2, ry * .45, '#26304a', -.35);
     face(s * .9, -1 * s, dead, blink);
     poly([[-3 * s, 1 * s], [6 * s, 1 * s], [1.5 * s, 5.5 * s]], '#ff9a2a');
+  } else if (ch.id === 'suika') {
+    // 小さなスイカ。しまもようと、つる
+    cx.strokeStyle = '#3f7a2a'; cx.beginPath(); cx.moveTo(0, -ry); cx.quadraticCurveTo(3 * s, -ry - 6 * s, 7 * s, -ry - 5 * s); cx.stroke();
+    ell(-5 * s, -ry - 4 * s, 5 * s, 2.6 * s, '#5fbf4a', -.5);
+    const path = () => { cx.beginPath(); cx.ellipse(0, 0, rx * 1.04, ry, 0, 0, Math.PI * 2); };
+    path(); cx.fillStyle = grad(rx, ry, '#9be07a', '#2f8f3a'); cx.fill();
+    cx.save(); path(); cx.clip(); cx.strokeStyle = '#1d5e26'; cx.lineWidth = 3.2 * s;
+    for (let k = -2; k <= 2; k++) { cx.beginPath(); for (let j = 0; j <= 6; j++) { const yy = -ry + j * ry / 3, w = Math.sqrt(Math.max(0, 1 - (yy / ry) ** 2)); cx.lineTo(k * rx * .42 * w + (j % 2 ? 1.6 : -1.6) * s, yy); } cx.stroke(); }
+    cx.restore(); cx.strokeStyle = '#3b2216'; cx.lineWidth = 2.5; path(); cx.stroke();
+    ell(0, 4 * s, rx * .62, ry * .5, 'rgba(255,255,255,.55)');
+    face(s * .92, 4 * s, dead, blink);
   } else if (ch.id === 'tori') {
     poly([[-2 * s, -ry * .9], [-6 * s, -ry * 1.28], [1 * s, -ry * .98], [4 * s, -ry * 1.32], [5 * s, -ry * .9]], '#4aa8e0');
     poly([[rx * .82, -2 * s], [rx * 1.28, 1.5 * s], [rx * .82, 5 * s]], '#ffb02e');
@@ -1848,7 +2036,7 @@ function body(ch, r, rx, ry, dead, blink) {
 }
 
 // ---- きせかえの絵（体の中心が原点。top=頭のてっぺん） ----
-const HAT_TOP = { mochi: 1, mame: .98, purin: 1, wata: 1.06, kuri: 1.14, kira: 1.12, pen: 1.04, tori: 1 };
+const HAT_TOP = { mochi: 1, mame: .98, purin: 1, wata: 1.06, kuri: 1.14, kira: 1.12, pen: 1.04, tori: 1, suika: 1.02 };
 function hatBack(id, top, s) {
   if (id === 'bunny') {
     cx.strokeStyle = '#3b2216'; cx.lineWidth = 2.5;
@@ -1994,11 +2182,34 @@ function crown(x, y, s) {
   circle(x, y - 8 * s, 3.5 * s, '#e0453a'); circle(x - 14 * s, y - 6 * s, 2.5 * s, '#4aa8ff'); circle(x + 14 * s, y - 6 * s, 2.5 * s, '#4aa8ff');
 }
 function drawBoss(b) {
-  const B = BOSSES[b.i], R = 62, x = b.x - b.toss * 30, y = b.y + Math.sin(t * 2) * 6, hit = b.hit > 0;
-  cx.globalAlpha = .22; ell(b.x + 8, GY + 3, B.hy ? 50 : 70, 8, '#000'); cx.globalAlpha = 1;
+  const sc = b.sc || 1, B = BOSSES[b.i], R = 62 * sc, x = b.x - b.toss * 30, y = b.y - (b.lift || 0) + Math.sin(t * 2) * 6, hit = b.hit > 0;
+  cx.globalAlpha = .22; ell(b.x + 8, GY + 3, (B.hy ? 50 : 70) * sc * Math.max(.4, 1 - (b.lift || 0) / 260), 8, '#000'); cx.globalAlpha = 1;
   if (b.dying > 0) cx.globalAlpha = Math.sin(t * 40) > 0 ? .35 : .9;
   else if (hit && Math.sin(t * 50) > 0) cx.globalAlpha = .5;
   switch (B.id) {
+    case 'suika': {
+      const ga = cx.globalAlpha;
+      // つると葉っぱ
+      cx.strokeStyle = '#3f7a2a'; cx.lineWidth = 5 * sc; cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(x + 4 * sc, y - R * .9); cx.bezierCurveTo(x + 18 * sc, y - R * 1.12, x + 34 * sc, y - R * .98, x + 30 * sc, y - R * 1.18); cx.stroke();
+      ell(x - 12 * sc, y - R * .98, 15 * sc, 7 * sc, '#5fbf4a', -.5);
+      // からだとしま
+      ell(x, y, R * 1.02, R * .94, '#3fa34a');
+      cx.save(); cx.beginPath(); cx.ellipse(x, y, R * 1.02, R * .94, 0, 0, Math.PI * 2); cx.clip();
+      cx.strokeStyle = '#1d5e26'; cx.lineWidth = 9 * sc; cx.lineJoin = 'round';
+      for (let k = -3; k <= 3; k++) {
+        cx.beginPath();
+        for (let j = 0; j <= 10; j++) { const yy = y - R + j * R * .2, w = Math.sqrt(Math.max(0, 1 - ((yy - y) / (R * .94)) ** 2)); cx.lineTo(x + k * R * .3 * w + (j % 2 ? 5 : -5) * sc, yy); }
+        cx.stroke();
+      }
+      cx.globalAlpha = ga * .28; ell(x - R * .42, y - R * .45, R * .3, R * .16, '#ffffff', -.5);
+      cx.restore(); cx.globalAlpha = ga;
+      cx.strokeStyle = '#1d4a22'; cx.lineWidth = 3 * sc; cx.beginPath(); cx.ellipse(x, y, R * 1.02, R * .94, 0, 0, Math.PI * 2); cx.stroke();
+      crown(x - 4 * sc, y - R * .86, sc * 1.05);
+      // ほっぺのたね
+      for (const [dx, dy] of [[-R * .62, R * .18], [R * .6, R * .2], [-R * .5, R * .42], [R * .48, R * .44]]) ell(x + dx, y + dy, 3.5 * sc, 5.5 * sc, '#1f1410', .3);
+      bossFace(x, y + 4 * sc, sc * 1.05, hit); break;
+    }
     case 'acorn': {
       ell(x, y + 14, R * .82, R * .86, '#c98a45');
       cx.globalAlpha *= .5; ell(x + 20, y + 22, R * .48, R * .66, '#a86c30'); cx.globalAlpha = Math.min(1, cx.globalAlpha * 2);
@@ -2126,6 +2337,39 @@ function drawBoss(b) {
 }
 function drawProj(p) {
   const B = BOSSES[p.bi];
+  if (p.wait > 0) return;
+  if (p.t === 'stomp') {
+    if (p.warn > 0) {
+      const a = .5 + .5 * Math.sin(t * 22);
+      cx.globalAlpha = .35 + .3 * a; cx.fillStyle = '#ff3a3a'; cx.fillRect(0, GY - 6, W, 26); cx.globalAlpha = 1;
+      cx.font = '800 18px "M PLUS Rounded 1c", system-ui, sans-serif'; cx.textAlign = 'center';
+      const msg = 'ドスンがくる！ジャンプ！', ty = GY - 150;
+      cx.strokeStyle = 'rgba(30,10,20,.8)'; cx.lineWidth = 4; cx.strokeText(msg, P.x + 150, ty); cx.fillStyle = '#ffe14d'; cx.fillText(msg, P.x + 150, ty);
+    } else {
+      const k = 1 - p.life / .2;
+      cx.globalAlpha = .6 * (1 - k); cx.strokeStyle = '#ffffff'; cx.lineWidth = 6;
+      for (let j = 0; j < 3; j++) { cx.beginPath(); cx.ellipse(p.x, GY, 60 + k * W * (.5 + j * .3), 14 + k * 20, 0, Math.PI, 0); cx.stroke(); }
+      cx.globalAlpha = 1;
+    }
+    return;
+  }
+  if (p.t === 'seed') {
+    cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot * .15);
+    ell(0, 0, 9, 6, '#1f1410'); cx.globalAlpha = .45; ell(-3, -2, 3, 1.6, '#ffffff'); cx.restore(); cx.globalAlpha = 1;
+    cx.globalAlpha = .3; for (let k = 1; k <= 3; k++) circle(p.x + k * 9, p.y, 3 - k * .6, '#ffffff'); cx.globalAlpha = 1;
+    return;
+  }
+  if (p.t === 'big') {
+    const r = p.r;
+    cx.globalAlpha = .25; ell(p.x, GY + 2, r * Math.max(.4, 1 - (GY - p.r - p.y) / 160), 6, '#000'); cx.globalAlpha = 1;
+    circle(p.x, p.y, r, '#3fa34a');
+    cx.save(); cx.beginPath(); cx.arc(p.x, p.y, r, 0, Math.PI * 2); cx.clip();
+    cx.strokeStyle = '#1d5e26'; cx.lineWidth = 6;
+    for (let k = 0; k < 4; k++) { const a = p.rot + k * Math.PI / 4; cx.beginPath(); cx.ellipse(p.x, p.y, r * Math.abs(Math.cos(a)), r, 0, 0, Math.PI * 2); cx.stroke(); }
+    cx.globalAlpha = .3; circle(p.x - r * .35, p.y - r * .4, r * .3, '#ffffff'); cx.restore(); cx.globalAlpha = 1;
+    cx.strokeStyle = '#1d4a22'; cx.lineWidth = 3; cx.beginPath(); cx.arc(p.x, p.y, r, 0, Math.PI * 2); cx.stroke();
+    return;
+  }
   if (p.t === 'beam') {
     const x0 = -20, x1 = p.x, y = p.y;
     if (p.warn > 0) {
@@ -2173,7 +2417,7 @@ function drawProj(p) {
 }
 function drawBossStuff() {
   if (!boss) return;
-  if (boss.p2 && !boss.dying) { const pl = .5 + .5 * Math.sin(t * 8); cx.globalAlpha = .14 + .12 * pl; circle(boss.x, boss.y + Math.sin(t * 2) * 6, 96 + pl * 8, '#ff3a3a'); cx.globalAlpha = 1; }
+  if (boss.p2 && !boss.dying) { const pl = .5 + .5 * Math.sin(t * 8); cx.globalAlpha = .14 + .12 * pl; circle(boss.x, boss.y - (boss.lift || 0) + Math.sin(t * 2) * 6, (96 + pl * 8) * (boss.sc || 1), '#ff3a3a'); cx.globalAlpha = 1; }
   drawBoss(boss);
   for (const p of proj) drawProj(p);
   for (const p of pstars) {
@@ -2187,13 +2431,14 @@ function drawBossStuff() {
 }
 function bossBar() {
   if (!boss || boss.dying > 0 || boss.t < .6) return;
-  const B = BOSSES[boss.i], bw = Math.min(280, W * .55), x0 = W / 2 - bw / 2, y0 = H - 30;
+  const B = BOSSES[boss.i], bw = Math.min(boss.raid ? 380 : 280, W * (boss.raid ? .7 : .55)), x0 = W / 2 - bw / 2, y0 = H - 30;
+  const k = Math.max(0, Math.min(1, boss.hp / boss.max)), name = boss.raid ? `${B.name}${raid.won ? '（れんしゅう）' : ''}　のこり ${fmt(boss.hp)} / ${fmt(boss.max)}` : B.name;
   cx.font = '800 15px "M PLUS Rounded 1c", system-ui, sans-serif'; cx.textAlign = 'center';
-  cx.strokeStyle = 'rgba(30,15,40,.8)'; cx.lineWidth = 4; cx.strokeText(B.name, W / 2, y0 - 8);
-  cx.fillStyle = '#ffffff'; cx.fillText(B.name, W / 2, y0 - 8);
+  cx.strokeStyle = 'rgba(30,15,40,.8)'; cx.lineWidth = 4; cx.strokeText(name, W / 2, y0 - 8);
+  cx.fillStyle = '#ffffff'; cx.fillText(name, W / 2, y0 - 8);
   cx.fillStyle = 'rgba(30,15,40,.6)'; cx.beginPath(); cx.roundRect(x0 - 3, y0 - 3, bw + 6, 18, 9); cx.fill();
-  cx.fillStyle = '#ff5a5a'; cx.beginPath(); cx.roundRect(x0, y0, Math.max(0, bw * boss.hp / boss.max), 12, 6); cx.fill();
-  cx.fillStyle = 'rgba(255,255,255,.35)'; cx.fillRect(x0 + 4, y0 + 2, Math.max(0, bw * boss.hp / boss.max - 8), 3);
+  if (k > 0) { cx.fillStyle = '#ff5a5a'; cx.beginPath(); cx.roundRect(x0, y0, Math.max(6, bw * k), 12, 6); cx.fill(); }
+  cx.fillStyle = 'rgba(255,255,255,.35)'; cx.fillRect(x0 + 4, y0 + 2, Math.max(0, bw * k - 8), 3);
 }
 
 // ---- アイテムの絵 ----
@@ -2249,6 +2494,7 @@ function tag(text, x, y, align, c = '#ffffff') {
 function hud() {
   const list = [...ITEMS.filter(d => d.time && eff[d.id] > 0).map(d => [d.id, Math.min(1, eff[d.id] / d.time)]), ...(shield ? [['heart', 1]] : []), ...(petGuard ? [['neko', 1]] : [])];
   if (MODE() === 'time') tag(`のこり ${Math.ceil(timeLeft)} 秒`, 12, 74, 'left', timeLeft < 10 && Math.sin(t * 10) > 0 ? '#ff8a66' : '#ffffff');
+  if (raidM()) tag(`ダメージ ${fmt(runRaid)}`, 12, 74, 'left', '#ffe14d');
   if (duo()) { tag(`1P ${CHARS[ci].name}　${duoPts(P)}`, 12, 30, 'left', P.dead ? '#bbbbbb' : '#ffb3b3'); tag(`2P ${CHARS[P2.ci].name}　${duoPts(P2)}`, W - 12, 30, 'right', P2.dead ? '#bbbbbb' : '#b3d4ff'); return; }
   if (combo >= 3) tag(`コンボ ${combo}`, W - 12, 30, 'right', '#ffd23f');
   if (gh && !ghPassed && gh.d > dist && !(boss && !boss.dying)) tag(`${gh.friend ? gh.n : 'ベスト'}まで あと ${Math.ceil((gh.d - dist) / 20)}`, W - 12, H - 24, 'right');
@@ -2397,14 +2643,16 @@ function draw() {
       cx.font = `800 40px ${f}`; cx.fillText(tutNext() ? 'タップで練習スタート' : 'タップでスタート', W / 2, H * .36);
       cx.font = `500 18px ${f}`;
       if (duo()) cx.fillText(`1P ${CHARS[ci].name}（左をタップ）　2P ${CHARS[P2.ci].name}（右をタップ）`, W / 2, H * .36 + 36);
+      else if (raidM()) cx.fillText(`${CHARS[ci].name} で スイカ大王にちょうせん！`, W / 2, H * .36 + 36);
       else cx.fillText(`${CHARS[ci].name} で ステージ ${startS() + 1}「${S.name}」から`, W / 2, H * .36 + 36);
       cx.fillText(`むずかしさ：${DF().name}　モード：${MODES[mi].name}`, W / 2, H * .36 + 62);
       const vs = gh && gh.friend, tb = MODE() === 'today' ? todayBest() : 0;
-      const sub = vs ? `ともだち「${gh.n}」（${gh.s} 点）のゴーストと勝負！` : MODE() === 'today' ? `${dayKey()} のコース${tb ? `　きょうのベスト ${tb}` : '　みんな同じコースで勝負！'}` : duo() ? 'パソコンは 1P がスペース、2P が ↑ キー' : EV ? `${EVENTS[EV].hello}期間限定のきせかえがあるよ` : '';
+      const sub = vs ? `ともだち「${gh.n}」（${gh.s} 点）のゴーストと勝負！` : raidM() ? (raid.won ? 'みんなでたおした！いまは れんしゅうで あそべるよ' : `${raidNet ? 'みんなの' : ''}のこり体力 ${fmt(raidLeft())} / ${fmt(raidHp())}`) : MODE() === 'today' ? `${dayKey()} のコース${tb ? `　きょうのベスト ${tb}` : '　みんな同じコースで勝負！'}` : duo() ? 'パソコンは 1P がスペース、2P が ↑ キー' : EV ? `${EVENTS[EV].hello}期間限定のきせかえがあるよ` : '';
       if (sub) { cx.font = `800 18px ${f}`; cx.fillStyle = S.dark ? '#ffd23f' : '#e8413a'; cx.fillText(sub, W / 2, H * .36 + 92); }
     } else {
-      cx.font = `800 44px ${f}`; cx.fillText(endBy === 'duo' ? vsMsg : endBy === 'time' ? 'タイムアップ！' : 'ざんねん！', W / 2, H * .28);
-      cx.font = `800 26px ${f}`; cx.fillText(endBy === 'duo' ? `1P ${duoPts(P)} 点　2P ${duoPts(P2)} 点` : `スコア ${score}　ほし ${stars}`, W / 2, H * .28 + 44);
+      const rd = endBy === 'raid' || endBy === 'raidwin';
+      cx.font = `800 44px ${f}`; cx.fillText(endBy === 'duo' ? vsMsg : endBy === 'raidwin' ? 'スイカ大王をたおした！' : endBy === 'time' ? 'タイムアップ！' : 'ざんねん！', W / 2, H * .28);
+      cx.font = `800 26px ${f}`; cx.fillText(endBy === 'duo' ? `1P ${duoPts(P)} 点　2P ${duoPts(P2)} 点` : rd ? `スイカ大王に ${fmt(runRaid)} ダメージ！` : `スコア ${score}　ほし ${stars}`, W / 2, H * .28 + 44);
       if (endBy !== 'duo' && score >= best && score > 0) { cx.fillStyle = S.dark ? '#ffd23f' : '#ff5a36'; cx.fillText('ベスト更新！', W / 2, H * .28 + 80); cx.fillStyle = C.text; }
       const msg = endBy === 'duo' ? '' : vsMsg || rankMsg || recMsg;
       if (msg) { cx.font = `800 18px ${f}`; cx.fillText(msg, W / 2, H * .28 + 108); }
@@ -2491,7 +2739,7 @@ function checkUnlocks(quiet) {
   let changed = false;
   for (const c of CHARS) if (c.lock && !unlocked.has(c.id) && c.lock.ok()) {
     unlocked.add(c.id); changed = true;
-    if (!quiet) { report(`ひみつキャラ「${c.name}」が使えるようになった！`); }
+    if (!quiet) { report(c.raid ? `新キャラ「${c.name}」が使えるようになった！` : `ひみつキャラ「${c.name}」が使えるようになった！`); }
   }
   if (changed) { save('mochiUnlocked', JSON.stringify([...unlocked])); renderChars(); }
 }
@@ -2942,7 +3190,7 @@ const ZUKAN = [
       ['meteor', 'いんせき', 9], ['antenna', 'アンテナ', 9]]
     .map(([k, name, s]) => ({ id: 'o:' + k, name, s, at: STAGES.filter(S => S.ground.includes(k)).map(S => S.name).join('、') })),
   ...STAGES.map((S, s) => ({ id: 'f:' + S.fly, name: FLY_NAME[S.fly], s, at: `${S.name}の空` })),
-  ...BOSSES.map((B, i) => ({ id: 'b:' + B.id, name: B.name, s: i, at: B.secret ? 'ひみつのボス' : `ステージ ${i + 1} のボス` })),
+  ...BOSSES.map((B, i) => ({ id: 'b:' + B.id, name: B.name, s: B.raid ? 0 : i, at: B.raid ? 'みんなでボス' : B.secret ? 'ひみつのボス' : `ステージ ${i + 1} のボス` })),
   ...ITEMS.map(d => ({ id: 'i:' + d.id, name: d.name, s: 0, at: 'アイテム' })),
   ...[['spring', 'ばね'], ['plat', 'うごく床'], ['warp', 'ワープ']].map(([k, name]) => ({ id: 'g:' + k, name, s: 0, at: 'しかけ' }))
 ];
@@ -2989,8 +3237,8 @@ function renderOpts() {
     el.querySelectorAll('button').forEach((b, i) => b.addEventListener('click', () => { choose(i); renderOpts(); toTitle(); }));
   };
   mk(diffsEl, DIFFS, di, 'df', i => { di = i; save('mochiDiff', DIFFS[i].id); });
-  mk(modesEl, MODES, mi, 'md', i => { mi = i; save('mochiMode', MODES[i].id); padHint(); });
-  padHint();
+  mk(modesEl, MODES, mi, 'md', i => { mi = i; save('mochiMode', MODES[i].id); padHint(); if (MODES[i].id === 'raid') raidRefresh(); });
+  padHint(); raidPanel();
 }
 document.getElementById('tutBtn').addEventListener('click', () => { wantTut = true; mi = 0; save('mochiMode', 'normal'); renderOpts(); toTitle(); toast('次のゲームは練習から始まります'); });
 
@@ -3004,7 +3252,7 @@ function renderChars() {
     const lv = lvOf(c.id), nx = xpNext(c.id);
     const txt = open ? `<span>${c.name} <b class="lv">Lv.${lv}</b><small>${c.desc}${nx ? `（次の Lv まで ${nx}）` : '（さいだい）'}</small></span>`
       : buy ? `<span>${c.name}<small>${need > 0 ? `★${c.price}（あと ${need} 個）` : `★${c.price} で買う`}。${c.desc}</small></span>`
-      : `<span>？？？<small>ひみつキャラ。${c.lock.t}と使える</small></span>`;
+      : `<span>${c.raid ? c.name : '？？？'}<small>${c.raid ? 'ごほうびキャラ' : 'ひみつキャラ'}。${c.lock.t}と使える</small></span>`;
     return `<button type="button" class="ch" id="ch-${c.id}" aria-pressed="${i === ci}" ${open || (buy && need <= 0) ? '' : 'disabled'}><canvas width="104" height="104"></canvas>${txt}</button>`;
   }).join('');
   charsEl.querySelectorAll('button').forEach((b, i) => {
@@ -3164,8 +3412,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && st 
 if (matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) <= 600) enterPlay(false);
 // ---- アップデート情報 ----
 // 更新したら VERSION を上げて、NEWS の先頭に書き足す。前と違う版を開いた人に一度だけ表示される。
-const VERSION = '1.8';
+const VERSION = '1.9';
 const NEWS = [
+  { v: '1.9', d: '2026年12月21日', short: 'みんなでたおす、でっかいボス「スイカ大王」', items: [
+    '新モード「みんなでボス」を追加。でっかいスイカ大王を、遊んだ人みんなのダメージを合わせてたおします。',
+    'スイカ大王は 10 種類の攻撃を使ってきます。体力がとても多いので、みんなで少しずつ削ろう。',
+    '新しい攻撃「たねマシンガン」「ドスン」「大玉ころがし」を追加。「ドスンがくる！」と出たらジャンプ。',
+    'みんなでスイカ大王をたおすと、1 回でもダメージを入れた人に新キャラ「スイカ」がとどきます。',
+    'みんなでボスはハートを持ってスタート。ときどきハートもとんできます。'] },
   { v: '1.8', d: '2026年12月17日', short: '新しいステージ 3 つと、ボスの新しい攻撃', items: [
     '新ステージ 8「おかしの国」、9「すなのいせき」、10「うちゅう」を追加。うちゅうでは ふわっとゆっくりジャンプします。',
     '新しいボス「ケーキまじん」「サソリ大王」「メカもちロボ」を追加。',
